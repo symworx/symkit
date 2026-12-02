@@ -232,7 +232,7 @@ pub struct PackageMeta {
     pub student_safe: bool,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 pub struct PruneSpec {
     #[serde(default)]
     pub skills: Vec<String>,

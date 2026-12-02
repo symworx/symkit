@@ -17,6 +17,7 @@ use super::{
     Bundle,
     Item,
     Kind,
+    cloud_role,
     sanitize,
     with_header,
 };
@@ -69,7 +70,7 @@ pub(super) fn write_foundry(catalog: &Catalog, dir: &Path, item: &Item, bundle: 
 
 pub(super) fn foundry_name(item: &Item) -> String {
     let raw = match item.kind {
-        Kind::Role => format!("{}-{}", item.harness, item.name),
+        Kind::Role => format!("{}-{}", item.harness, cloud_role(&item.harness, &item.name)),
         Kind::Pack => format!("{}-pack-{}", item.harness, item.name),
     };
     sanitize(&raw, '-')

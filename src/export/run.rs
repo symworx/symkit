@@ -27,7 +27,12 @@ use super::{
     foundry,
 };
 use crate::{
-    catalog::Catalog,
+    catalog::{
+        Catalog,
+        Harness,
+        PruneSpec,
+        RoleSpec,
+    },
     error::{
         Error,
         Result,
@@ -171,8 +176,8 @@ fn selections(req: &ExportRequest) -> Result<Vec<Item>> {
             if spec.status != "active" {
                 continue;
             }
-            for role in spec.roles.keys() {
-                items.push(role_item(&req.catalog, harness, role)?);
+            for role in distinct_role_names(spec) {
+                items.push(role_item(&req.catalog, harness, &role)?);
             }
         }
         if items.is_empty() {
@@ -211,14 +216,75 @@ fn selections(req: &ExportRequest) -> Result<Vec<Item>> {
         return Err(Error::Msg(format!("harness '{harness}' has no roles")));
     }
     let mut items = Vec::new();
-    for role in spec.roles.keys() {
-        items.push(role_item(&req.catalog, harness, role)?);
+    for role in distinct_role_names(spec) {
+        items.push(role_item(&req.catalog, harness, &role)?);
     }
     Ok(items)
 }
 
+/// Packages, skills, spawn list, and prune list. Two role ids with the same
+/// signature install the same artifact.
+type RoleSignature = (Vec<String>, Vec<String>, Vec<String>, PruneSpec);
+
+fn role_signature(spec: &Harness, name: &str, role: &RoleSpec) -> RoleSignature {
+    (
+        role.packages().to_vec(),
+        role.skills().to_vec(),
+        role.may_spawn().to_vec(),
+        spec.prune.get(name).cloned().unwrap_or_default(),
+    )
+}
+
+/// Longest id wins. Equal length prefers `default_role`, then the earlier name.
+fn pick_role<'a>(spec: &'a Harness, names: &[&'a str]) -> &'a str {
+    names
+        .iter()
+        .copied()
+        .max_by(|left, right| {
+            left.len()
+                .cmp(&right.len())
+                .then((*left == spec.default_role).cmp(&(*right == spec.default_role)))
+                .then(right.cmp(left))
+        })
+        .unwrap_or("")
+}
+
+fn distinct_role_names(spec: &Harness) -> Vec<String> {
+    let mut groups: Vec<(RoleSignature, Vec<&str>)> = Vec::new();
+    for (name, role) in &spec.roles {
+        let signature = role_signature(spec, name, role);
+        if let Some((_, names)) = groups.iter_mut().find(|(existing, _)| existing == &signature) {
+            names.push(name);
+        } else {
+            groups.push((signature, vec![name.as_str()]));
+        }
+    }
+    let mut names: Vec<String> = groups
+        .iter()
+        .map(|(_, group)| pick_role(spec, group).to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+fn canonical_role_name(spec: &Harness, role: &str) -> String {
+    let Some(wanted) = spec.roles.get(role) else {
+        return role.to_string();
+    };
+    let signature = role_signature(spec, role, wanted);
+    let names: Vec<&str> = spec
+        .roles
+        .iter()
+        .filter(|(name, other)| role_signature(spec, name, other) == signature)
+        .map(|(name, _)| name.as_str())
+        .collect();
+    pick_role(spec, &names).to_string()
+}
+
 fn role_item(catalog: &Catalog, harness: &str, role: &str) -> Result<Item> {
-    let resolved = catalog.resolve(harness, Some(role), &[])?;
+    let spec = catalog.harness(harness)?;
+    let role = canonical_role_name(spec, role);
+    let resolved = catalog.resolve(harness, Some(&role), &[])?;
     Ok(Item {
         kind: Kind::Role,
         harness: resolved.harness.clone(),
@@ -569,6 +635,30 @@ mod tests {
         assert!(index.contains("bedrock/comedy/comedian"));
         assert!(index.contains("| role |"));
         assert!(!index.contains("| pack |"));
+        assert!(!req.dest.join("bedrock/education/faculty").exists());
+        assert!(!req.dest.join("bedrock/engineering/swe").exists());
+        assert!(!req.dest.join("bedrock/finance/fa").exists());
+        assert!(!req.dest.join("bedrock/finance/cpa").exists());
+        assert!(!req.dest.join("bedrock/performance/coach").exists());
+        let coach = parse_yaml(&req.dest.join("bedrock/performance/performance-coach/harness.yaml"));
+        assert_eq!(coach["harnessName"], "performance_coach");
+        let advisor = parse_yaml(&req.dest.join("bedrock/finance/financial-advisor/harness.yaml"));
+        assert_eq!(advisor["harnessName"], "finance_financial_advisor");
+    }
+
+    #[test]
+    fn alias_role_writes_the_longer_id() {
+        let (root, catalog) = fixture();
+        let dest = tempfile::tempdir().unwrap();
+        let mut req = request(&root, &catalog, dest.path().join("out"));
+        req.harness = Some("performance".into());
+        req.role = Some("coach".into());
+        run(&req).unwrap();
+        let dir = req.dest.join("bedrock/performance/performance-coach");
+        assert!(dir.join("harness.yaml").is_file());
+        assert!(!req.dest.join("bedrock/performance/coach").exists());
+        let harness = parse_yaml(&dir.join("harness.yaml"));
+        assert_eq!(harness["harnessName"], "performance_coach");
     }
 
     #[test]

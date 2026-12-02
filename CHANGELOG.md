@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Export names drop a repeated `{harness}-` prefix (`performance_coach`,
+  `creative_director`, `product_manager`). `--harness` and `--all` write one
+  artifact when role ids install the same packages, skills, may_spawn list,
+  and prune list, using the longer id. `--role` with a short alias writes
+  that same artifact.
+
 ### Added
 
 - Kiro adapter. `--adapter kiro` and `--adapters all` write

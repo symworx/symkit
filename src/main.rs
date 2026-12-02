@@ -82,7 +82,7 @@ enum Command {
     Uninstall(UninstallArgs),
     /// Write Bedrock and Foundry artifacts (no deploy)
     #[command(
-        long_about = "Write reviewable artifacts for Amazon Bedrock AgentCore and Microsoft Foundry.\nDoes not deploy, commit, or choose a model.\n\n--to bedrock, --to foundry, or --to all (both targets).\n--harness H exports every role of that harness, one artifact each.\n--harness H --role R exports that role.\n--harness H --pack P exports that pack plus core rules and always-on skills (not role skills). Repeat --pack.\n--all exports every active role, one artifact each. It does not merge agents and does not take --harness, --role, or --pack."
+        long_about = "Write reviewable artifacts for Amazon Bedrock AgentCore and Microsoft Foundry.\nDoes not deploy, commit, or choose a model.\n\n--to bedrock, --to foundry, or --to all (both targets).\n--harness H exports every distinct role of that harness, one artifact each.\n--harness H --role R exports that role. An alias writes the same artifact as its longer id.\n--harness H --pack P exports that pack plus core rules and always-on skills (not role skills). Repeat --pack.\n--all exports every distinct active role, one artifact each. It does not merge different agents and does not take --harness, --role, or --pack."
     )]
     Export(ExportArgs),
     /// Rewrite vendor adapters only

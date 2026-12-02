@@ -17,6 +17,7 @@ use super::{
     Bundle,
     Item,
     Kind,
+    cloud_role,
     ensure_trailing_nl,
     sanitize,
     with_header,
@@ -69,7 +70,7 @@ pub(super) fn write_bedrock(dir: &Path, item: &Item, bundle: &Bundle) -> Result<
 
 pub(super) fn bedrock_name(item: &Item) -> (String, bool) {
     let raw = match item.kind {
-        Kind::Role => format!("{}_{}", item.harness, item.name),
+        Kind::Role => format!("{}_{}", item.harness, cloud_role(&item.harness, &item.name)),
         Kind::Pack => format!("{}_pack_{}", item.harness, item.name),
     };
     fit_bedrock(sanitize(&raw, '_'))
@@ -149,7 +150,25 @@ mod tests {
             name: "performance-coach".into(),
             resolved: empty_resolve(),
         };
-        assert_eq!(bedrock_name(&coach).0, "performance_performance_coach");
-        assert_eq!(foundry_name(&coach), "performance-performance-coach");
+        assert_eq!(bedrock_name(&coach).0, "performance_coach");
+        assert_eq!(foundry_name(&coach), "performance-coach");
+
+        let advisor = Item {
+            kind: Kind::Role,
+            harness: "finance".into(),
+            name: "financial-advisor".into(),
+            resolved: empty_resolve(),
+        };
+        assert_eq!(bedrock_name(&advisor).0, "finance_financial_advisor");
+        assert_eq!(foundry_name(&advisor), "finance-financial-advisor");
+
+        let director = Item {
+            kind: Kind::Role,
+            harness: "creative".into(),
+            name: "creative-director".into(),
+            resolved: empty_resolve(),
+        };
+        assert_eq!(bedrock_name(&director).0, "creative_director");
+        assert_eq!(foundry_name(&director), "creative-director");
     }
 }

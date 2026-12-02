@@ -54,6 +54,16 @@ struct Bundle {
     agents: Vec<String>,
 }
 
+/// Role id used in a cloud name. A leading `{harness}-` is removed once so
+/// `performance-coach` becomes `coach` and the harness is not repeated.
+fn cloud_role<'a>(harness: &str, role: &'a str) -> &'a str {
+    let prefix = format!("{harness}-");
+    match role.strip_prefix(prefix.as_str()) {
+        Some(rest) if !rest.is_empty() => rest,
+        _ => role,
+    }
+}
+
 fn sanitize(raw: &str, sep: char) -> String {
     let mut out = String::new();
     for c in raw.chars() {

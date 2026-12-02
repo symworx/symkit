@@ -17,10 +17,10 @@ nothing.
 
 | Flags | Artifacts |
 |:------|:----------|
-| `--harness H` | Every role of that harness, one artifact each |
-| `--harness H --role R` | That role |
+| `--harness H` | Every distinct role of that harness, one artifact each |
+| `--harness H --role R` | That role. A short alias writes the longer id's artifact |
 | `--harness H --pack P` | That pack, repeatable. Core rules and always-on skills are included. Role skills are not |
-| `--all` | Every active role, one artifact each |
+| `--all` | Every distinct active role, one artifact each |
 
 `--all` does not merge roles into one agent, and it does not take `--harness`,
 `--role`, or `--pack`. Staff and learner stay separate files. It is not the
@@ -60,6 +60,23 @@ AgentCore harness config, not a classic Bedrock Agent.
 Hyphens in catalog ids become underscores. The file omits the model and the
 execution role. CreateHarness requires an execution role ARN; set that
 yourself. An omitted model uses a service default that can change.
+
+## Names
+
+A role artifact is named from the harness id and the role id. Bedrock joins
+them with `_` (`education_instructor`). Foundry joins them with `-`
+(`education-instructor`). When the role id already starts with `{harness}-`,
+that prefix is dropped once, so `performance-coach` is `performance_coach` on
+Bedrock and `performance-coach` on Foundry. `financial-advisor` does not
+start with `finance-`, so it stays `finance_financial_advisor`.
+
+`--harness` and `--all` write one artifact per distinct role. Role ids that
+install the same packages, skills, may_spawn list, and prune list share that
+artifact, under the longer id (`instructor`, not `faculty`;
+`financial-advisor`, not `fa` or `cpa`). `--role` accepts the short id and
+writes the same directory.
+
+Pack names stay `{harness}_pack_{pack}` and `{harness}-pack-{pack}`.
 
 ### Foundry
 
