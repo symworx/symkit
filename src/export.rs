@@ -223,7 +223,7 @@ fn selections(req: &ExportRequest) -> Result<Vec<Item>> {
             if items.iter().any(|item: &Item| item.name == *pack) {
                 continue;
             }
-            let resolved = req.catalog.resolve(harness, None, &[pack.clone()])?;
+            let resolved = req.catalog.resolve(harness, None, std::slice::from_ref(pack))?;
             items.push(Item {
                 kind: Kind::Pack,
                 harness: resolved.harness.clone(),
