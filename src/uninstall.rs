@@ -175,11 +175,7 @@ fn state_rel(catalog: &Catalog) -> String {
     }
 }
 
-fn select_records(
-    catalog: &Catalog,
-    records: &[StateRecord],
-    harness: Option<&str>,
-) -> Result<Vec<StateRecord>> {
+fn select_records(catalog: &Catalog, records: &[StateRecord], harness: Option<&str>) -> Result<Vec<StateRecord>> {
     let Some(name) = harness else {
         return Ok(records.to_vec());
     };

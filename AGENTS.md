@@ -102,7 +102,7 @@ Requires rustup with **stable** (build/clippy/test) and **nightly**
 | [`catalog.yaml`](catalog.yaml) | Harnesses, packs, roles, prune, adapters, `--docs` templates |
 | [`src/catalog.rs`](src/catalog.rs) | Load + resolve |
 | [`src/install.rs`](src/install.rs) | Scaffold, merge, prune, state |
-| [`src/export.rs`](src/export.rs) | Bedrock AgentCore and Foundry artifacts |
+| [`src/export/`](src/export/) | Bedrock AgentCore and Foundry artifacts |
 | [`src/adapters.rs`](src/adapters.rs) | Vendor mirrors |
 | [`src/main.rs`](src/main.rs) | clap CLI |
 | [`cli/symkit`](cli/symkit) | Shim that builds/execs the debug binary |
