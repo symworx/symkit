@@ -9,15 +9,28 @@
 use std::{
     env,
     fs,
-    io::{self, IsTerminal, Write},
-    path::{Path, PathBuf},
+    io::{
+        self,
+        IsTerminal,
+        Write,
+    },
+    path::{
+        Path,
+        PathBuf,
+    },
 };
 
 use serde::Serialize;
 
 use crate::{
-    catalog::{Catalog, Resolve},
-    error::{Error, Result},
+    catalog::{
+        Catalog,
+        Resolve,
+    },
+    error::{
+        Error,
+        Result,
+    },
     fsutil::merge_tree,
     kit::is_kit_root,
 };
@@ -68,9 +81,7 @@ pub struct ExportRequest {
 
 pub fn run(req: &ExportRequest) -> Result<()> {
     if path_inside_kit(&req.kit_root, &req.dest) || is_kit_root(&req.dest) {
-        return Err(Error::Msg(
-            "refusing to export into the symkit repo itself".into(),
-        ));
+        return Err(Error::Msg("refusing to export into the symkit repo itself".into()));
     }
     let targets = parse_targets(&req.targets)?;
     let items = selections(req)?;
@@ -101,11 +112,7 @@ fn preview(req: &ExportRequest, targets: &[Target], items: &[Item]) {
     println!("Export:  {}", req.dest.display());
     println!(
         "Targets: {}",
-        targets
-            .iter()
-            .map(|target| target.dir())
-            .collect::<Vec<_>>()
-            .join(" ")
+        targets.iter().map(|target| target.dir()).collect::<Vec<_>>().join(" ")
     );
     println!("Items:   {}", items.len());
     for item in items {
@@ -122,9 +129,7 @@ fn preview(req: &ExportRequest, targets: &[Target], items: &[Item]) {
     }
     println!("Writes reviewable artifacts. Does not deploy or choose a model.");
     if items.iter().any(|item| !item.resolved.private.is_empty()) {
-        println!(
-            "Private packs are staff-local. Do not publish those artifacts to student-facing trees."
-        );
+        println!("Private packs are staff-local. Do not publish those artifacts to student-facing trees.");
     }
 }
 
@@ -155,9 +160,7 @@ fn confirm(req: &ExportRequest) -> Result<()> {
 
 fn parse_targets(raw: &[String]) -> Result<Vec<Target>> {
     if raw.is_empty() {
-        return Err(Error::Msg(
-            "pass --to bedrock, --to foundry, or --to all".into(),
-        ));
+        return Err(Error::Msg("pass --to bedrock, --to foundry, or --to all".into()));
     }
     let mut out = Vec::new();
     for value in raw {
@@ -183,9 +186,7 @@ fn parse_targets(raw: &[String]) -> Result<Vec<Target>> {
         }
     }
     if out.is_empty() {
-        return Err(Error::Msg(
-            "pass --to bedrock, --to foundry, or --to all".into(),
-        ));
+        return Err(Error::Msg("pass --to bedrock, --to foundry, or --to all".into()));
     }
     Ok(out)
 }
@@ -193,9 +194,7 @@ fn parse_targets(raw: &[String]) -> Result<Vec<Target>> {
 fn selections(req: &ExportRequest) -> Result<Vec<Item>> {
     if req.all {
         if req.harness.is_some() || req.role.is_some() || !req.packs.is_empty() {
-            return Err(Error::Msg(
-                "--all does not take --harness, --role, or --pack".into(),
-            ));
+            return Err(Error::Msg("--all does not take --harness, --role, or --pack".into()));
         }
         let mut items = Vec::new();
         for (harness, spec) in &req.catalog.harnesses {
@@ -207,17 +206,13 @@ fn selections(req: &ExportRequest) -> Result<Vec<Item>> {
             }
         }
         if items.is_empty() {
-            return Err(Error::Msg(
-                "catalog has no active harness roles to export".into(),
-            ));
+            return Err(Error::Msg("catalog has no active harness roles to export".into()));
         }
         return Ok(items);
     }
 
     let Some(harness) = req.harness.as_deref() else {
-        return Err(Error::Msg(
-            "pass --harness, or --all for every active role".into(),
-        ));
+        return Err(Error::Msg("pass --harness, or --all for every active role".into()));
     };
     if !req.packs.is_empty() {
         if req.role.is_some() {
@@ -267,9 +262,7 @@ fn artifact_rel(target: Target, item: &Item) -> PathBuf {
         Kind::Role => PathBuf::from(&item.name),
         Kind::Pack => PathBuf::from("packs").join(&item.name),
     };
-    PathBuf::from(target.dir())
-        .join(&item.harness)
-        .join(slot)
+    PathBuf::from(target.dir()).join(&item.harness).join(slot)
 }
 
 struct Bundle {
@@ -279,13 +272,7 @@ struct Bundle {
     agents: Vec<String>,
 }
 
-fn write_item(
-    kit: &Path,
-    catalog: &Catalog,
-    target: Target,
-    item: &Item,
-    dir: &Path,
-) -> Result<()> {
+fn write_item(kit: &Path, catalog: &Catalog, target: Target, item: &Item, dir: &Path) -> Result<()> {
     let bundle = build_bundle(kit, catalog, item)?;
     if dir.exists() {
         fs::remove_dir_all(dir)?;
@@ -527,33 +514,23 @@ fn notes(target: Target, item: &Item, bundle: &Bundle) -> String {
     if item.resolved.may_spawn.is_empty() {
         out.push_str("- This selection has no may_spawn agents.\n");
     } else {
-        out.push_str(&format!(
-            "- may_spawn: {}\n",
-            item.resolved.may_spawn.join(", ")
-        ));
+        out.push_str(&format!("- may_spawn: {}\n", item.resolved.may_spawn.join(", ")));
     }
     out.push_str(
         "- Workspace stubs, pack docs, and vendor trees (`.grok`, `.claude`, `.codex`, `.kiro`) are not copied.\n\n",
     );
 
     out.push_str("## Privilege\n\n");
-    out.push_str(&format!(
-        "Private packs: {}\n\n",
-        listed(&item.resolved.private)
-    ));
+    out.push_str(&format!("Private packs: {}\n\n", listed(&item.resolved.private)));
     out.push_str(&format!(
         "Student-safe packs: {}\n\n",
         listed(&item.resolved.student_safe)
     ));
     if !item.resolved.private.is_empty() {
-        out.push_str(
-            "Private packs are staff-local. Do not publish those artifacts to student-facing trees.\n\n",
-        );
+        out.push_str("Private packs are staff-local. Do not publish those artifacts to student-facing trees.\n\n");
     }
     if item.kind == Kind::Pack {
-        out.push_str(
-            "This export is one pack plus core rules and always-on skills. Role skills are not included.\n\n",
-        );
+        out.push_str("This export is one pack plus core rules and always-on skills. Role skills are not included.\n\n");
     }
 
     out.push_str("## Included\n\n");
@@ -735,13 +712,13 @@ fn absolute_dest(dest: &Path) -> PathBuf {
 
 fn existing_prefix(path: &Path) -> Option<PathBuf> {
     if path.as_os_str().is_empty() {
-        return None;
+        return fs::canonicalize(".").ok();
     }
     if path.exists() {
         return fs::canonicalize(path).ok();
     }
     let name = path.file_name()?;
-    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty())?;
+    let parent = path.parent().unwrap_or(Path::new(""));
     Some(existing_prefix(parent)?.join(name))
 }
 
@@ -856,7 +833,11 @@ mod tests {
         let learner_dir = learner_dest.join("bedrock/education/learner");
         assert!(!learner_dir.join("skills/course-prep").exists());
         let learner_yaml = parse_yaml(&learner_dir.join("harness.yaml"));
-        assert!(!skill_paths(&learner_yaml).iter().any(|path| path == "skills/course-prep"));
+        assert!(
+            !skill_paths(&learner_yaml)
+                .iter()
+                .any(|path| path == "skills/course-prep")
+        );
         assert!(skill_paths(&learner_yaml).iter().any(|path| path == "skills/lab-tutor"));
         let learner_prompt = fs::read_to_string(learner_dir.join("system-prompt.md")).unwrap();
         assert!(learner_prompt.contains("### secrets"));
@@ -897,7 +878,11 @@ mod tests {
         run(&req).unwrap();
         assert!(req.dest.join("bedrock/comedy/comedian/harness.yaml").is_file());
         assert!(req.dest.join("bedrock/education/learner/system-prompt.md").is_file());
-        assert!(req.dest.join("bedrock/education/instructor/skills/course-prep/SKILL.md").is_file());
+        assert!(
+            req.dest
+                .join("bedrock/education/instructor/skills/course-prep/SKILL.md")
+                .is_file()
+        );
         assert!(!req.dest.join("bedrock/education/learner/skills/course-prep").exists());
         assert!(!req.dest.join("bedrock/education/packs").exists());
         let index = fs::read_to_string(req.dest.join("index.md")).unwrap();
@@ -909,9 +894,7 @@ mod tests {
     #[test]
     fn refuses_destinations_inside_the_kit() {
         let (root, catalog) = fixture();
-        let err = run(&request(&root, &catalog, root.clone()))
-            .unwrap_err()
-            .to_string();
+        let err = run(&request(&root, &catalog, root.clone())).unwrap_err().to_string();
         assert!(err.contains("refusing to export"), "{err}");
 
         let rel = PathBuf::from("target/symkit-export-refuse");
