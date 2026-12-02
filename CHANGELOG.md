@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and reinstalling a harness updates that harness only. Core rules
   (`data-handling`, `secrets`) are copied. Harness rules and the overlay
   stay on the project. `uninstall --user --harness H` removes one harness.
-  `uninstall --user` removes every home install.
+  `uninstall --user` removes every home install. **This is a breaking change.**
 - `symkit help` prints the same usage text as `symkit --help`.
 - `symkit export` writes reviewable Amazon Bedrock AgentCore and Microsoft
   Foundry artifacts. One role, one pack, every role of a harness, or `--all`
