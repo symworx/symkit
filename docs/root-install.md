@@ -1,8 +1,8 @@
 # Root (user-home) install
 
 `symkit install --root` runs a normal install with `$HOME` as the target
-(`%USERPROFILE%` on Windows). Grok, Claude, and Codex then see the harness
-in every session. Project `install`, `init`, and `adapt` are unchanged.
+(`%USERPROFILE%` on Windows). Grok, Claude, Codex, and Kiro then see the
+harness in every session. Project `install`, `init`, and `adapt` are unchanged.
 
 ```bash
 symkit install --root --harness engineering --role engineer --yes
@@ -12,8 +12,8 @@ symkit install --root --harness engineering --role engineer --yes
 `--adapters-all`, `--no-prune`, `--yes`, `--dry-run`, and `--force` work
 as they do on a project. Do not pass a directory together with `--root`.
 
-When you omit the adapter flags, `--root` selects `grok`, `claude`, and
-`codex`. An explicit set wins, including `--adapters grok` or
+When you omit the adapter flags, `--root` selects `grok`, `claude`,
+`codex`, and `kiro`. An explicit set wins, including `--adapters grok` or
 `--adapters none`. A project install still defaults to `grok`.
 
 ## What is written
@@ -27,6 +27,9 @@ When you omit the adapter flags, `--root` selects `grok`, `claude`, and
 | `.claude/AGENTS-SYMKIT.md`, `.claude/CLAUDE.md` | Claude global instructions. The pointer is `@AGENTS-SYMKIT.md`. |
 | `.codex/skills/` | Same skills mirror a project install writes. |
 | `.codex/AGENTS-SYMKIT.md`, `.codex/AGENTS.md` | Codex global instructions (`$CODEX_HOME`, default `~/.codex`). |
+| `.kiro/skills/`, `.kiro/agents/` | Kiro (`$KIRO_HOME`, default `~/.kiro`). Agent files gain `resources` and leave `tools` unset. |
+| `.kiro/steering/symkit/` | Installed rules. Other files in `~/.kiro/steering/` stay. |
+| `.kiro/steering/AGENTS-SYMKIT.md` | Harness overlay for every Kiro session. |
 | `.symkit/state.yaml` | Harness, role, and the names this install manages. |
 
 `~/AGENTS.md`, `~/AGENTS-SYMKIT.md`, and `~/.gitignore` are not written.
@@ -35,9 +38,10 @@ Package `docs/` are not copied into `~/docs`.
 If `~/.codex/AGENTS.override.md` already exists, it is left alone. Codex
 reads that file instead of `AGENTS.md`. The preview says so.
 
-If `GROK_HOME` or `CODEX_HOME` points somewhere other than `~/.grok` or
-`~/.codex` under this home, symkit warns and still writes the default
-dot-directories. It does not follow those variables to a second root.
+If `GROK_HOME`, `CODEX_HOME`, or `KIRO_HOME` points somewhere other than
+`~/.grok`, `~/.codex`, or `~/.kiro` under this home, symkit warns and still
+writes the default dot-directories. It does not follow those variables to
+a second root.
 
 ## What is refused
 
@@ -59,7 +63,7 @@ Re-install merges. The same skill or agent name is overwritten. The
 preview names paths that already exist and were not in the previous
 managed set.
 
-Open a new Grok, Claude, or Codex session after install.
+Open a new Grok, Claude, Codex, or Kiro session after install.
 
 ## Uninstall
 
@@ -68,6 +72,8 @@ symkit uninstall --root --yes
 ```
 
 This removes names recorded in `~/.symkit/state.yaml` from `~/.agents`,
-`~/.grok`, `~/.claude`, and `~/.codex`, and strips the harness pointer from
-`~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. A skill symkit did not
-record is left in place. `AGENTS.override.md` is left alone.
+`~/.grok`, `~/.claude`, `~/.codex`, and `~/.kiro`, and strips the harness
+pointer from `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. It also removes
+`~/.kiro/steering/AGENTS-SYMKIT.md`. A skill symkit did not record is left
+in place, including under `~/.kiro/skills/`. Specs and steering files
+outside `steering/symkit/` stay. `AGENTS.override.md` is left alone.

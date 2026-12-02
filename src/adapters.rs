@@ -18,6 +18,44 @@ use crate::{
     },
 };
 
+/// Vendor names accepted by `--adapters` / `--adapter`. Order is the `all` set.
+pub const ADAPTER_NAMES: &[&str] = &["grok", "claude", "codex", "kiro"];
+
+pub fn all_adapters() -> Vec<String> {
+    ADAPTER_NAMES.iter().map(|name| (*name).to_string()).collect()
+}
+
+fn known_adapter(name: &str) -> bool {
+    ADAPTER_NAMES.contains(&name)
+}
+
+/// Relative path of one managed name under a vendor root (`.agents`, `.grok`, `.kiro`, …).
+///
+/// Kiro rules are steering files. Kiro has no `.kiro/rules/` directory.
+pub fn managed_rel(kind: &str, vendor: &str, name: &str) -> Option<String> {
+    if name.is_empty() {
+        return None;
+    }
+    if vendor == ".kiro" && kind == "rules" {
+        return Some(format!(".kiro/steering/symkit/{name}.md"));
+    }
+    match kind {
+        "skills" => Some(format!("{vendor}/skills/{name}")),
+        "agents" => Some(format!("{vendor}/agents/{name}.md")),
+        "rules" => Some(format!("{vendor}/rules/{name}.md")),
+        _ => None,
+    }
+}
+
+/// Vendor roots prune and uninstall always check, including trees from an earlier adapter set.
+pub fn prune_vendors(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "skills" => &[".agents", ".grok", ".claude", ".codex", ".kiro"],
+        "agents" | "rules" => &[".agents", ".grok", ".claude", ".kiro"],
+        _ => &[],
+    }
+}
+
 pub fn parse_adapters_spec(spec: &str) -> Result<Vec<String>> {
     let mut out = Vec::new();
     for tok in spec.split(|c: char| c == ',' || c.is_whitespace()) {
@@ -25,13 +63,11 @@ pub fn parse_adapters_spec(spec: &str) -> Result<Vec<String>> {
             continue;
         }
         match tok {
-            "all" => {
-                return Ok(vec!["grok".into(), "claude".into(), "codex".into()]);
-            }
+            "all" => return Ok(all_adapters()),
             "none" => return Ok(Vec::new()),
-            "grok" | "claude" | "codex" => {
-                if !out.iter().any(|a| a == tok) {
-                    out.push(tok.to_string());
+            name if known_adapter(name) => {
+                if !out.iter().any(|a| a == name) {
+                    out.push(name.to_string());
                 }
             }
             other => return Err(Error::UnknownAdapter(other.to_string())),
@@ -43,10 +79,10 @@ pub fn parse_adapters_spec(spec: &str) -> Result<Vec<String>> {
 pub fn add_adapter(list: &mut Vec<String>, name: &str) -> Result<()> {
     match name {
         "all" => {
-            *list = vec!["grok".into(), "claude".into(), "codex".into()];
+            *list = all_adapters();
         }
         "none" => list.clear(),
-        "grok" | "claude" | "codex" => {
+        name if known_adapter(name) => {
             if !list.iter().any(|a| a == name) {
                 list.push(name.to_string());
             }
@@ -63,7 +99,7 @@ pub fn resolve_adapters(
     default: &[String],
 ) -> Result<Vec<String>> {
     if adapters_all {
-        return Ok(vec!["grok".into(), "claude".into(), "codex".into()]);
+        return Ok(all_adapters());
     }
     let mut explicit = false;
     let mut out = Vec::new();
@@ -106,6 +142,9 @@ pub fn write_selected_adapters(target: &Path, adapters: &[String], root: bool) -
     }
     if adapters.iter().any(|a| a == "codex") {
         copy_codex_skills(target, root)?;
+    }
+    if adapters.iter().any(|a| a == "kiro") {
+        copy_kiro(target, root)?;
     }
     Ok(())
 }
@@ -219,6 +258,161 @@ fn copy_codex_skills(target: &Path, root: bool) -> Result<()> {
     Ok(())
 }
 
+/// Kiro reads rules as steering and agents as custom agents.
+///
+/// `.kiro/skills/`, `.kiro/agents/`, and `.kiro/steering/` also hold files the
+/// user wrote (foundation steering, their own skills, specs next door). Copy
+/// managed names only. On a project install, `.kiro/steering/symkit/` is the
+/// symkit-owned slice and is replaced so a dropped rule does not linger.
+fn copy_kiro(target: &Path, root: bool) -> Result<()> {
+    copy_kiro_skills(target)?;
+    copy_kiro_rules(target, root)?;
+    if !root {
+        copy_kiro_project_overlay(target)?;
+    }
+    copy_kiro_agents(target, root)?;
+    Ok(())
+}
+
+fn copy_kiro_skills(target: &Path) -> Result<()> {
+    let src = target.join(".agents").join("skills");
+    if !dir_nonempty(&src) {
+        return Ok(());
+    }
+    let dest = target.join(".kiro").join("skills");
+    fs::create_dir_all(&dest)?;
+    for entry in fs::read_dir(&src)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        replace_path(&entry.path(), &dest.join(entry.file_name()))?;
+    }
+    println!("  adapter .kiro/skills/ ← .agents/skills/");
+    Ok(())
+}
+
+fn copy_kiro_rules(target: &Path, root: bool) -> Result<()> {
+    let src = target.join(".agents").join("rules");
+    if !dir_nonempty(&src) {
+        return Ok(());
+    }
+    let dest = target.join(".kiro").join("steering").join("symkit");
+    if root {
+        merge_tree(&src, &dest)?;
+    } else {
+        mirror_tree(&src, &dest)?;
+    }
+    println!("  adapter .kiro/steering/symkit/ ← .agents/rules/");
+    Ok(())
+}
+
+fn copy_kiro_project_overlay(target: &Path) -> Result<()> {
+    let src = target.join("AGENTS-SYMKIT.md");
+    if !src.is_file() {
+        return Ok(());
+    }
+    let dest = target
+        .join(".kiro")
+        .join("steering")
+        .join("symkit")
+        .join("AGENTS-SYMKIT.md");
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::copy(&src, &dest)?;
+    println!("  adapter .kiro/steering/symkit/AGENTS-SYMKIT.md ← AGENTS-SYMKIT.md");
+    Ok(())
+}
+
+fn copy_kiro_agents(target: &Path, root: bool) -> Result<()> {
+    let src = target.join(".agents").join("agents");
+    if !dir_nonempty(&src) {
+        return Ok(());
+    }
+    let dest = target.join(".kiro").join("agents");
+    fs::create_dir_all(&dest)?;
+    let mut wrote = false;
+    for entry in fs::read_dir(&src)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        if !name.to_string_lossy().ends_with(".md") {
+            continue;
+        }
+        let text = fs::read_to_string(entry.path())?;
+        fs::write(dest.join(&name), inject_kiro_resources(&text, root))?;
+        wrote = true;
+    }
+    if wrote {
+        println!("  adapter .kiro/agents/ ← .agents/agents/");
+    }
+    Ok(())
+}
+
+fn replace_path(src: &Path, dest: &Path) -> Result<()> {
+    if dest.exists() {
+        if dest.is_dir() {
+            fs::remove_dir_all(dest)?;
+        } else {
+            fs::remove_file(dest)?;
+        }
+    }
+    if src.is_dir() {
+        merge_tree(src, dest)?;
+    } else if src.is_file() {
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(src, dest)?;
+    }
+    Ok(())
+}
+
+/// Custom agents do not load steering or skills unless `resources` lists them.
+/// `tools` stays unset so Kiro keeps its built-in set.
+///
+/// A home agent resolves `~/` to `KIRO_HOME`'s default (`~/.kiro`). Workspace
+/// paths still pick up a project `.kiro/` when that agent runs inside a repo.
+fn inject_kiro_resources(source: &str, root: bool) -> String {
+    let block = kiro_resource_block(root);
+    let Some(after_open) = source.strip_prefix("---\n") else {
+        return format!("---\n{block}---\n\n{source}");
+    };
+    if let Some(idx) = after_open.find("\n---") {
+        let front = &after_open[..idx];
+        if front
+            .lines()
+            .any(|line| line.split(':').next().unwrap_or("").trim() == "resources")
+        {
+            return source.to_string();
+        }
+        let close_and_body = &after_open[idx + 1..];
+        return format!("---\n{front}\n{block}{close_and_body}");
+    }
+    format!("---\n{block}---\n\n{source}")
+}
+
+fn kiro_resource_block(root: bool) -> &'static str {
+    if root {
+        "\
+resources:
+  - file://~/.kiro/steering/**/*.md
+  - file://.kiro/steering/**/*.md
+  - skill://~/.kiro/skills/**/SKILL.md
+  - skill://.kiro/skills/**/SKILL.md
+"
+    } else {
+        "\
+resources:
+  - file://.kiro/steering/**/*.md
+  - skill://.kiro/skills/**/SKILL.md
+"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,8 +432,100 @@ mod tests {
 
     #[test]
     fn spec_all_none() {
-        assert_eq!(parse_adapters_spec("all").unwrap(), ["grok", "claude", "codex"]);
+        assert_eq!(parse_adapters_spec("all").unwrap(), ["grok", "claude", "codex", "kiro"]);
         assert!(parse_adapters_spec("none").unwrap().is_empty());
         assert_eq!(parse_adapters_spec("grok,claude").unwrap(), ["grok", "claude"]);
+        assert_eq!(parse_adapters_spec("grok,kiro").unwrap(), ["grok", "kiro"]);
+    }
+
+    #[test]
+    fn kiro_resources_land_before_closing_frontmatter() {
+        let src = "---\nname: engineer\ndescription: >\n  Hello.\n---\n\n# Engineer\n";
+        let out = inject_kiro_resources(src, false);
+        assert!(out.contains("name: engineer\n"));
+        assert!(out.contains("skill://.kiro/skills/**/SKILL.md\n---\n"));
+        assert!(out.contains("# Engineer\n"));
+        assert!(!out.contains("tools:"));
+        let again = inject_kiro_resources(&out, false);
+        assert_eq!(again.matches("resources:").count(), 1);
+    }
+
+    #[test]
+    fn kiro_project_copy_keeps_user_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".agents/rules")).unwrap();
+        fs::write(root.join(".agents/rules/secrets.md"), "# Secrets\n").unwrap();
+        fs::create_dir_all(root.join(".agents/skills/write-tests")).unwrap();
+        fs::write(root.join(".agents/skills/write-tests/SKILL.md"), "kit\n").unwrap();
+        fs::create_dir_all(root.join(".agents/agents")).unwrap();
+        fs::write(
+            root.join(".agents/agents/engineer.md"),
+            "---\nname: engineer\n---\n\n# Engineer\n",
+        )
+        .unwrap();
+        fs::write(root.join("AGENTS-SYMKIT.md"), "# overlay\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/steering")).unwrap();
+        fs::write(root.join(".kiro/steering/product.md"), "# Product\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/specs")).unwrap();
+        fs::write(root.join(".kiro/specs/idea.md"), "spec\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/skills/local-skill")).unwrap();
+        fs::write(root.join(".kiro/skills/local-skill/SKILL.md"), "local\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/agents")).unwrap();
+        fs::write(root.join(".kiro/agents/mine.md"), "mine\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/steering/symkit")).unwrap();
+        fs::write(root.join(".kiro/steering/symkit/old-rule.md"), "old\n").unwrap();
+
+        write_selected_adapters(root, &["kiro".into()], false).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(root.join(".kiro/steering/product.md")).unwrap(),
+            "# Product\n"
+        );
+        assert!(root.join(".kiro/specs/idea.md").is_file());
+        assert_eq!(
+            fs::read_to_string(root.join(".kiro/skills/local-skill/SKILL.md")).unwrap(),
+            "local\n"
+        );
+        assert!(root.join(".kiro/skills/write-tests/SKILL.md").is_file());
+        assert_eq!(fs::read_to_string(root.join(".kiro/agents/mine.md")).unwrap(), "mine\n");
+        let agent = fs::read_to_string(root.join(".kiro/agents/engineer.md")).unwrap();
+        assert!(agent.contains("skill://.kiro/skills/**/SKILL.md"));
+        assert!(!agent.contains("~/"));
+        assert!(root.join(".kiro/steering/symkit/secrets.md").is_file());
+        assert!(!root.join(".kiro/steering/symkit/old-rule.md").exists());
+        assert_eq!(
+            fs::read_to_string(root.join(".kiro/steering/symkit/AGENTS-SYMKIT.md")).unwrap(),
+            "# overlay\n"
+        );
+    }
+
+    #[test]
+    fn kiro_root_merges_personal_skill() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".agents/skills/write-tests")).unwrap();
+        fs::write(root.join(".agents/skills/write-tests/SKILL.md"), "kit\n").unwrap();
+        fs::create_dir_all(root.join(".agents/agents")).unwrap();
+        fs::write(root.join(".agents/agents/engineer.md"), "---\nname: engineer\n---\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/skills/qc-things")).unwrap();
+        fs::write(root.join(".kiro/skills/qc-things/SKILL.md"), "personal\n").unwrap();
+        fs::create_dir_all(root.join(".kiro/steering/symkit")).unwrap();
+        fs::write(root.join(".kiro/steering/symkit/notes.md"), "keep\n").unwrap();
+
+        write_selected_adapters(root, &["kiro".into()], true).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(root.join(".kiro/skills/qc-things/SKILL.md")).unwrap(),
+            "personal\n"
+        );
+        assert!(root.join(".kiro/skills/write-tests/SKILL.md").is_file());
+        assert_eq!(
+            fs::read_to_string(root.join(".kiro/steering/symkit/notes.md")).unwrap(),
+            "keep\n"
+        );
+        let agent = fs::read_to_string(root.join(".kiro/agents/engineer.md")).unwrap();
+        assert!(agent.contains("skill://~/.kiro/skills/**/SKILL.md"));
+        assert!(!root.join(".kiro/steering/symkit/AGENTS-SYMKIT.md").exists());
     }
 }

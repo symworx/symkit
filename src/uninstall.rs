@@ -15,6 +15,10 @@ use std::{
 };
 
 use crate::{
+    adapters::{
+        managed_rel,
+        prune_vendors,
+    },
     catalog::Catalog,
     error::{
         Error,
@@ -214,16 +218,9 @@ fn remove_named(target: &Path, kind: &str, name: &str) -> Result<()> {
     if name.is_empty() {
         return Ok(());
     }
-    let vendors: &[&str] = match kind {
-        "skills" => &[".agents", ".grok", ".claude", ".codex"],
-        _ => &[".agents", ".grok", ".claude"],
-    };
-    for vendor in vendors {
-        let rel = match kind {
-            "skills" => format!("{vendor}/skills/{name}"),
-            "agents" => format!("{vendor}/agents/{name}.md"),
-            "rules" => format!("{vendor}/rules/{name}.md"),
-            _ => continue,
+    for vendor in prune_vendors(kind) {
+        let Some(rel) = managed_rel(kind, vendor, name) else {
+            continue;
         };
         let path = target.join(&rel);
         if !path.exists() {
@@ -265,6 +262,8 @@ fn remove_overlay_files(target: &Path, overlay: &str) -> Result<()> {
         format!(".grok/rules/{overlay}"),
         format!(".claude/{overlay}"),
         format!(".codex/{overlay}"),
+        format!(".kiro/steering/{overlay}"),
+        format!(".kiro/steering/symkit/{overlay}"),
     ];
     for rel in rels {
         let path = target.join(&rel);
@@ -364,10 +363,20 @@ mod tests {
         fs::create_dir_all(dir.path().join(".agents/skills/write-tests")).unwrap();
         fs::write(dir.path().join(".agents/skills/write-tests/SKILL.md"), "kit\n").unwrap();
         fs::create_dir_all(dir.path().join(".grok/skills/write-tests")).unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/skills/qc-things")).unwrap();
+        fs::write(dir.path().join(".kiro/skills/qc-things/SKILL.md"), "personal\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/skills/write-tests")).unwrap();
+        fs::write(dir.path().join(".kiro/skills/write-tests/SKILL.md"), "kit\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/steering/symkit")).unwrap();
+        fs::write(dir.path().join(".kiro/steering/product.md"), "# Product\n").unwrap();
+        fs::write(dir.path().join(".kiro/steering/AGENTS-SYMKIT.md"), "overlay\n").unwrap();
+        fs::write(dir.path().join(".kiro/steering/symkit/secrets.md"), "secret\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/specs")).unwrap();
+        fs::write(dir.path().join(".kiro/specs/idea.md"), "spec\n").unwrap();
         fs::create_dir_all(dir.path().join(".symkit")).unwrap();
         fs::write(
             dir.path().join(".symkit/state.yaml"),
-            "harness: engineering\nrole: engineer\nadapters: [grok claude codex]\nmanaged_skills: [write-tests]\nmanaged_agents: []\nmanaged_rules: []\n",
+            "harness: engineering\nrole: engineer\nadapters: [grok claude codex kiro]\nmanaged_skills: [write-tests]\nmanaged_agents: []\nmanaged_rules: [secrets]\n",
         )
         .unwrap();
         fs::write(
@@ -389,6 +398,15 @@ mod tests {
         assert!(dir.path().join(".grok/skills/qc-things/SKILL.md").is_file());
         assert!(!dir.path().join(".agents/skills/write-tests").exists());
         assert!(!dir.path().join(".grok/skills/write-tests").exists());
+        assert!(dir.path().join(".kiro/skills/qc-things/SKILL.md").is_file());
+        assert!(!dir.path().join(".kiro/skills/write-tests").exists());
+        assert_eq!(
+            fs::read_to_string(dir.path().join(".kiro/steering/product.md")).unwrap(),
+            "# Product\n"
+        );
+        assert!(dir.path().join(".kiro/specs/idea.md").is_file());
+        assert!(!dir.path().join(".kiro/steering/AGENTS-SYMKIT.md").exists());
+        assert!(!dir.path().join(".kiro/steering/symkit/secrets.md").exists());
         assert!(!dir.path().join(".symkit/state.yaml").exists());
         assert!(!dir.path().join("AGENTS.md").exists());
     }

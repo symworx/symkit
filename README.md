@@ -3,7 +3,7 @@
 **agentic harnesses** designed for educational purposes but available for all...
 
 Edit content once under `harnesses/`. Install into an education, research, experiment, product, creative, performance, or engineering repo so Grok,
-Claude Code, Codex, and similar tools share the same
+Claude Code, Codex, Kiro, and similar tools share the same
 policies via thin path adapters.
 
 Provided via the cSYMd lab. 
@@ -113,8 +113,10 @@ Dumps stay gitignored.
 blanks from `--docs` (`docs/slos.md`, `docs/aims.md`, …), workspace
 scaffold (`assignments/`, `analysis/`, …).
 
-**Usually do not commit:** `.agents/`, `.grok/`, `.claude/`, `.codex/`, `.symkit/`.
-The installer adds those patterns to the target `.gitignore`.
+**Usually do not commit:** `.agents/`, `.grok/`, `.claude/`, `.codex/`, `.symkit/`,
+`.kiro/skills/`, `.kiro/agents/`, or `.kiro/steering/symkit/`.
+The installer adds those patterns to the target `.gitignore`. The rest of
+`.kiro/` (specs, hooks, other steering) stays committable.
 
 Staff, instructor, and TA packs must not land on student-visible branches.
 

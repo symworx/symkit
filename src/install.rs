@@ -16,7 +16,11 @@ use std::{
 };
 
 use crate::{
-    adapters::write_selected_adapters,
+    adapters::{
+        managed_rel,
+        prune_vendors,
+        write_selected_adapters,
+    },
     catalog::{
         Catalog,
         PruneSpec,
@@ -310,7 +314,7 @@ pub fn run(req: &InstallRequest) -> Result<()> {
 
     println!();
     if req.root {
-        println!("Done. Open a new Grok, Claude, or Codex session to load the harness.");
+        println!("Done. Open a new Grok, Claude, Codex, or Kiro session to load the harness.");
     } else {
         println!("Done. Review changes in the target (not committed).");
         println!("  cd \"{}\" && git status", req.target.display());
@@ -531,16 +535,9 @@ fn prune_named(target: &Path, kind: &str, name: &str, header_done: bool) -> Resu
         return Ok(false);
     }
     let mut hit = false;
-    let vendors: &[&str] = match kind {
-        "skills" => &[".agents", ".grok", ".claude", ".codex"],
-        _ => &[".agents", ".grok", ".claude"],
-    };
-    for vendor in vendors {
-        let rel = match kind {
-            "skills" => format!("{vendor}/skills/{name}"),
-            "agents" => format!("{vendor}/agents/{name}.md"),
-            "rules" => format!("{vendor}/rules/{name}.md"),
-            _ => continue,
+    for vendor in prune_vendors(kind) {
+        let Some(rel) = managed_rel(kind, vendor, name) else {
+            continue;
         };
         let p = target.join(&rel);
         if p.exists() {
@@ -613,7 +610,7 @@ fn read_existing_harness(target: &Path, catalog: &Catalog) -> Option<String> {
     None
 }
 
-const RESERVED_DOCS_ROOT: &[&str] = &[".symkit", ".agents", ".grok", ".claude", ".codex"];
+const RESERVED_DOCS_ROOT: &[&str] = &[".symkit", ".agents", ".grok", ".claude", ".codex", ".kiro"];
 
 fn unique_ids(ids: &[String]) -> Vec<&str> {
     let mut out = Vec::new();
@@ -849,12 +846,10 @@ fn push_collisions(
             continue;
         }
         for vendor in vendor_roots(kind, &req.adapters) {
-            let path = match kind {
-                "skills" => req.target.join(vendor).join("skills").join(name),
-                "agents" => req.target.join(vendor).join("agents").join(format!("{name}.md")),
-                "rules" => req.target.join(vendor).join("rules").join(format!("{name}.md")),
-                _ => continue,
+            let Some(rel) = managed_rel(kind, vendor, name) else {
+                continue;
             };
+            let path = req.target.join(rel);
             let exists = if is_dir { path.is_dir() } else { path.is_file() };
             if exists {
                 notes.push(format!(
@@ -877,6 +872,9 @@ fn vendor_roots<'a>(kind: &str, adapters: &'a [String]) -> Vec<&'a str> {
     if kind == "skills" && adapters.iter().any(|name| name == "codex") {
         roots.push(".codex");
     }
+    if adapters.iter().any(|name| name == "kiro") && matches!(kind, "skills" | "agents" | "rules") {
+        roots.push(".kiro");
+    }
     roots
 }
 
@@ -896,6 +894,11 @@ fn place_root_overlay(req: &InstallRequest, src: &Path) -> Result<()> {
         let dest = req.target.join(".codex").join(name);
         copy_file(src, &dest)?;
         println!("  .codex/{name} ← harness overlay");
+    }
+    if req.adapters.iter().any(|adapter| adapter == "kiro") {
+        let dest = req.target.join(".kiro").join("steering").join(name);
+        copy_file(src, &dest)?;
+        println!("  .kiro/steering/{name} ← harness overlay");
     }
     crate::adapters::write_root_instruction_pointers(&req.target, &req.adapters, name)?;
     Ok(())
@@ -1021,5 +1024,38 @@ mod tests {
         assert!(dir.path().join(".grok/skills/qc-things/SKILL.md").is_file());
         assert!(!dir.path().join(".grok/skills/old-skill").exists());
         assert!(!dir.path().join(".agents/skills/old-skill").exists());
+    }
+
+    #[test]
+    fn prune_removes_kiro_managed_names() {
+        let dir = tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/skills/local-skill")).unwrap();
+        fs::write(dir.path().join(".kiro/skills/local-skill/SKILL.md"), "local\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/skills/old-skill")).unwrap();
+        fs::write(dir.path().join(".kiro/skills/old-skill/SKILL.md"), "old\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/steering")).unwrap();
+        fs::write(dir.path().join(".kiro/steering/product.md"), "# Product\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/steering/symkit")).unwrap();
+        fs::write(dir.path().join(".kiro/steering/symkit/old-rule.md"), "old\n").unwrap();
+        fs::create_dir_all(dir.path().join(".kiro/agents")).unwrap();
+        fs::write(dir.path().join(".kiro/agents/engineer.md"), "old\n").unwrap();
+        fs::write(dir.path().join(".kiro/agents/mine.md"), "mine\n").unwrap();
+
+        let prune = PruneSpec {
+            skills: vec!["old-skill".into()],
+            agents: vec!["engineer".into()],
+            rules: vec!["old-rule".into()],
+        };
+        prune_for_resolve(dir.path(), &prune).unwrap();
+
+        assert!(dir.path().join(".kiro/skills/local-skill/SKILL.md").is_file());
+        assert!(!dir.path().join(".kiro/skills/old-skill").exists());
+        assert_eq!(
+            fs::read_to_string(dir.path().join(".kiro/steering/product.md")).unwrap(),
+            "# Product\n"
+        );
+        assert!(!dir.path().join(".kiro/steering/symkit/old-rule.md").exists());
+        assert!(!dir.path().join(".kiro/agents/engineer.md").exists());
+        assert!(dir.path().join(".kiro/agents/mine.md").is_file());
     }
 }

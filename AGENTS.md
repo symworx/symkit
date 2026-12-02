@@ -21,7 +21,7 @@ symkit is a **content + installer** kit, not an application server.
 - **Front door:** `cli/symkit` shim → `target/debug/symkit`
   (`list`, `show`, `init`, `install`, `adapt`)
 - **Adapters:** optional mirrors of `.agents/` into `.grok/`, `.claude/`,
-  `.codex/` (default: grok)
+  `.codex/`, and `.kiro/` (default: grok; `all` includes kiro)
 
 ## Development focus
 
@@ -44,7 +44,8 @@ Containerfile, org overlays) belong in `csymd/symcourse`, not new
 - Default adapters: **grok only**. `--adapters none` writes no vendor trees.
 - Scaffold does not overwrite existing files unless `--force`.
 - Gitignore in the target is **additive** (marker block for `.agents/`,
-  `.grok/`, `.claude/`, `.codex/`, `.symkit/`).
+  `.grok/`, `.claude/`, `.codex/`, `.kiro/skills/`, `.kiro/agents/`,
+  `.kiro/steering/symkit/`, `.symkit/`). Do not gitignore all of `.kiro/`.
 
 ### Working style
 

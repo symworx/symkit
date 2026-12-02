@@ -61,6 +61,7 @@ grep -q 'BEGIN symkit harness' "$T1/AGENTS.md" || fail "materials AGENTS.md poin
 [[ -d "$T1/.agents/skills/accessibility-review" ]] || fail "accessibility-review after instructor"
 [[ -d "$T1/.grok/skills/course-prep" ]] || fail "grok adapter course-prep"
 [[ -d "$T1/.claude" ]] && fail "claude adapter should be absent by default"
+[[ -d "$T1/.kiro" ]] && fail "kiro adapter should be absent by default"
 [[ -f "$T1/.symkit/state.yaml" ]] || fail "install state"
 
 # TA prunes instructor-only
@@ -317,16 +318,35 @@ grep -q 'refusing' "$WORKDIR/err2" || fail "kit-root error message"
 # gitignore additive
 grep -q '.agents/' "$T1/.gitignore" || fail "gitignore agents"
 grep -q '.symkit/' "$T1/.gitignore" || fail "gitignore state"
+grep -q '.kiro/steering/symkit/' "$T1/.gitignore" || fail "gitignore kiro steering"
+grep -q '.kiro/skills/' "$T1/.gitignore" || fail "gitignore kiro skills"
+grep -q '.kiro/agents/' "$T1/.gitignore" || fail "gitignore kiro agents"
+if grep -qx '.kiro/' "$T1/.gitignore"; then
+  fail "gitignore must not ignore all of .kiro"
+fi
 
 # adapters all
 T6="$WORKDIR/alladapt"
-mkdir -p "$T6"
+mkdir -p "$T6/.kiro/steering" "$T6/.kiro/specs" "$T6/.kiro/skills/local-skill"
+printf '# Product\n' > "$T6/.kiro/steering/product.md"
+printf 'spec\n' > "$T6/.kiro/specs/idea.md"
+printf 'local\n' > "$T6/.kiro/skills/local-skill/SKILL.md"
 "$CLI" install "$T6" --harness education --role materials --adapters all --yes
 [[ -f "$T6/CLAUDE.md" ]] || fail "CLAUDE.md pointer"
 grep -q '@AGENTS-SYMKIT.md' "$T6/CLAUDE.md" || fail "CLAUDE.md includes overlay"
 grep -q '@AGENTS.md' "$T6/CLAUDE.md" || fail "CLAUDE.md includes AGENTS.md"
 [[ -d "$T6/.claude/rules" ]] || fail "claude rules"
 [[ -d "$T6/.codex/skills" ]] || fail "codex skills"
+[[ -f "$T6/.kiro/steering/symkit/secrets.md" ]] || fail "kiro steering secrets"
+[[ -f "$T6/.kiro/steering/symkit/AGENTS-SYMKIT.md" ]] || fail "kiro steering overlay"
+[[ -d "$T6/.kiro/skills/write-gherkin" ]] || fail "kiro skill"
+[[ -f "$T6/.kiro/agents/materials-author.md" ]] || fail "kiro agent"
+grep -F -q 'skill://.kiro/skills/**/SKILL.md' "$T6/.kiro/agents/materials-author.md" || fail "kiro agent resources"
+grep -F -q 'file://.kiro/steering/**/*.md' "$T6/.kiro/agents/materials-author.md" || fail "kiro agent steering resource"
+grep -q 'tools:' "$T6/.kiro/agents/materials-author.md" && fail "kiro agent must leave tools unset"
+grep -q '# Product' "$T6/.kiro/steering/product.md" || fail "kiro product.md must stay"
+[[ -f "$T6/.kiro/specs/idea.md" ]] || fail "kiro specs must stay"
+grep -q '^local$' "$T6/.kiro/skills/local-skill/SKILL.md" || fail "kiro local skill must stay"
 
 # existing AGENTS.md is never replaced
 T_KEEP="$WORKDIR/keepagents"
@@ -380,9 +400,12 @@ grep -q 'unknown doc template' "$WORKDIR/err-tmpl" || fail "unknown template mes
 # root install: fake HOME, never the real one
 "$CLI" install --help | grep -q -- '--root' || fail "install --root flag"
 T_HOME="$WORKDIR/home"
-mkdir -p "$T_HOME/.grok/skills/qc-things"
+mkdir -p "$T_HOME/.grok/skills/qc-things" "$T_HOME/.kiro/skills/qc-things" "$T_HOME/.kiro/steering" "$T_HOME/.kiro/specs"
 printf 'personal\n' > "$T_HOME/.grok/skills/qc-things/SKILL.md"
-env -u GROK_HOME -u CODEX_HOME HOME="$T_HOME" \
+printf 'personal\n' > "$T_HOME/.kiro/skills/qc-things/SKILL.md"
+printf '# Product\n' > "$T_HOME/.kiro/steering/product.md"
+printf 'spec\n' > "$T_HOME/.kiro/specs/idea.md"
+env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
   "$CLI" install --root --harness engineering --role engineer --yes
 [[ -f "$T_HOME/.grok/agents/engineer.md" ]] || fail "root grok agent"
 [[ -f "$T_HOME/.grok/skills/write-tests/SKILL.md" ]] || fail "root grok skill"
@@ -392,6 +415,14 @@ env -u GROK_HOME -u CODEX_HOME HOME="$T_HOME" \
 grep -q '@AGENTS-SYMKIT.md' "$T_HOME/.claude/CLAUDE.md" || fail "root claude import"
 [[ -f "$T_HOME/.codex/AGENTS.md" ]] || fail "root codex agents"
 grep -q '@AGENTS-SYMKIT.md' "$T_HOME/.codex/AGENTS.md" || fail "root codex import"
+[[ -f "$T_HOME/.kiro/skills/write-tests/SKILL.md" ]] || fail "root kiro skill"
+[[ -f "$T_HOME/.kiro/agents/engineer.md" ]] || fail "root kiro agent"
+grep -F -q 'skill://~/.kiro/skills/**/SKILL.md' "$T_HOME/.kiro/agents/engineer.md" || fail "root kiro resources"
+[[ -f "$T_HOME/.kiro/steering/AGENTS-SYMKIT.md" ]] || fail "root kiro overlay"
+[[ -f "$T_HOME/.kiro/steering/symkit/secrets.md" ]] || fail "root kiro rule"
+grep -q '^personal$' "$T_HOME/.kiro/skills/qc-things/SKILL.md" || fail "kiro unmanaged skill stays"
+grep -q '# Product' "$T_HOME/.kiro/steering/product.md" || fail "kiro product.md stays"
+[[ -f "$T_HOME/.kiro/specs/idea.md" ]] || fail "kiro spec stays"
 [[ -f "$T_HOME/.symkit/state.yaml" ]] || fail "root state"
 grep -q '^managed_skills: ' "$T_HOME/.symkit/state.yaml" || fail "root managed skills"
 [[ -f "$T_HOME/.gitignore" ]] && fail "root must not write gitignore"
@@ -400,13 +431,16 @@ grep -q '^managed_skills: ' "$T_HOME/.symkit/state.yaml" || fail "root managed s
 [[ -f "$T_HOME/CLAUDE.md" ]] && fail "root must not write CLAUDE.md at home"
 grep -q '^personal$' "$T_HOME/.grok/skills/qc-things/SKILL.md" || fail "unmanaged skill stays"
 
-env -u GROK_HOME -u CODEX_HOME HOME="$T_HOME" \
+env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
   "$CLI" install --root --harness engineering --role materials --yes
 [[ -f "$T_HOME/.grok/agents/engineer.md" ]] && fail "root should prune managed engineer"
 [[ -f "$T_HOME/.agents/agents/engineer.md" ]] && fail "root should prune canonical engineer"
+[[ -f "$T_HOME/.kiro/agents/engineer.md" ]] && fail "root should prune kiro engineer"
+[[ -d "$T_HOME/.kiro/skills/write-tests" ]] && fail "root should prune kiro write-tests"
+grep -q '^personal$' "$T_HOME/.kiro/skills/qc-things/SKILL.md" || fail "kiro unmanaged skill stays after switch"
 grep -q '^personal$' "$T_HOME/.grok/skills/qc-things/SKILL.md" || fail "unmanaged skill stays after switch"
 
-if env -u GROK_HOME -u CODEX_HOME HOME="$T_HOME" \
+if env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
   "$CLI" install --root --harness engineering --role engineer --scaffold --yes \
   2>"$WORKDIR/err-root-scaffold"; then
   fail "root --scaffold should fail"
@@ -425,25 +459,35 @@ fi
 grep -q 'install --root' "$WORKDIR/err-init-root" || fail "init --root message"
 
 # uninstall home install: managed names go, personal skill stays
-env -u GROK_HOME -u CODEX_HOME HOME="$T_HOME" \
+env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
   "$CLI" uninstall --root --yes
 [[ -d "$T_HOME/.grok/skills/write-gherkin" ]] && fail "uninstall should remove managed skill"
 [[ -f "$T_HOME/.symkit/state.yaml" ]] && fail "uninstall should remove root state"
 grep -q '^personal$' "$T_HOME/.grok/skills/qc-things/SKILL.md" || fail "uninstall must keep unmanaged skill"
 [[ -f "$T_HOME/.grok/rules/AGENTS-SYMKIT.md" ]] && fail "uninstall should remove grok overlay"
+[[ -d "$T_HOME/.kiro/skills/write-gherkin" ]] && fail "uninstall should remove kiro managed skill"
+[[ -f "$T_HOME/.kiro/steering/AGENTS-SYMKIT.md" ]] && fail "uninstall should remove kiro overlay"
+grep -q '^personal$' "$T_HOME/.kiro/skills/qc-things/SKILL.md" || fail "uninstall must keep kiro unmanaged skill"
+[[ -f "$T_HOME/.kiro/specs/idea.md" ]] || fail "uninstall must keep kiro spec"
+grep -q '# Product' "$T_HOME/.kiro/steering/product.md" || fail "uninstall must keep kiro product.md"
 
 # project uninstall keeps repo AGENTS.md text and drops the harness
 T_UN="$WORKDIR/uninstall-proj"
-mkdir -p "$T_UN"
+mkdir -p "$T_UN/.kiro/specs"
 printf 'repo-specific keep\n' > "$T_UN/AGENTS.md"
+printf 'spec\n' > "$T_UN/.kiro/specs/idea.md"
 "$CLI" install "$T_UN" --harness engineering --role engineer --adapters all --yes
 [[ -f "$T_UN/.agents/skills/write-tests/SKILL.md" ]] || fail "project skill before uninstall"
 [[ -f "$T_UN/CLAUDE.md" ]] || fail "project CLAUDE.md before uninstall"
+[[ -f "$T_UN/.kiro/agents/engineer.md" ]] || fail "project kiro agent before uninstall"
 "$CLI" uninstall "$T_UN" --yes
 grep -q 'repo-specific keep' "$T_UN/AGENTS.md" || fail "uninstall must keep repo AGENTS.md"
 grep -q 'BEGIN symkit harness' "$T_UN/AGENTS.md" && fail "uninstall must strip harness pointer"
 [[ -f "$T_UN/AGENTS-SYMKIT.md" ]] && fail "uninstall must remove overlay"
 [[ -d "$T_UN/.agents/skills/write-tests" ]] && fail "uninstall must remove managed skill"
+[[ -d "$T_UN/.kiro/skills/write-tests" ]] && fail "uninstall must remove kiro skill"
+[[ -f "$T_UN/.kiro/steering/symkit/AGENTS-SYMKIT.md" ]] && fail "uninstall must remove kiro overlay"
+[[ -f "$T_UN/.kiro/specs/idea.md" ]] || fail "uninstall must keep kiro spec"
 [[ -f "$T_UN/CLAUDE.md" ]] && fail "uninstall must remove CLAUDE.md"
 [[ -f "$T_UN/.symkit/state.yaml" ]] && fail "uninstall must remove project state"
 [[ -f "$T_UN/.gitignore" ]] && grep -q 'BEGIN symkit agent trees' "$T_UN/.gitignore" && fail "uninstall must drop gitignore block"

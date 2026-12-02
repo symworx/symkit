@@ -27,7 +27,7 @@ EXAMPLES
 WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
          (never replaces existing), .agents/, pack docs/, vendor adapters
          (default: grok), additive .gitignore, .symkit/state.yaml
-ROOT     install --root   same packs into $HOME (.grok .claude .agents .codex)
+ROOT     install --root   same packs into $HOME (.grok .claude .agents .codex .kiro)
 SKIPS    git commit, network, installing into this kit repo
 
   Full flow:  symkit guide
@@ -75,7 +75,7 @@ PRIMARY FLOW
   install  requires an existing directory and --harness.
            --root installs into $HOME (no directory argument).
            That mode defaults adapters to all and writes ~/.grok,
-           ~/.claude, ~/.agents, and ~/.codex.
+           ~/.claude, ~/.agents, ~/.codex, and ~/.kiro.
 
   Preview always prints. Confirm, or pass --yes. --dry-run exits after
   the preview. --force overwrites existing scaffold files and --docs copies.
@@ -87,15 +87,18 @@ PRIMARY FLOW
 ADAPTERS
   Canonical trees are AGENTS-SYMKIT.md + .agents/ (+ docs/). AGENTS.md
   is the repo's file: a pointer is appended, never replaced.
-  Default adapter: grok (.grok/). --adapters all|none|grok,claude,codex
-  adapt DIR rewrites vendor mirrors only; --adapters none does not
-  delete trees already on disk.
+  Default adapter: grok (.grok/). --adapters all|none|grok,claude,codex,kiro
+  Kiro writes .kiro/skills/, .kiro/agents/, and .kiro/steering/symkit/
+  (rules plus the harness overlay). Specs, hooks, and other steering
+  files already in .kiro/ stay. adapt DIR rewrites vendor mirrors only;
+  --adapters none does not delete trees already on disk.
 
 WHAT TO COMMIT IN THE TARGET
   Usually yes:  AGENTS.md (repo rules + pointer), AGENTS-SYMKIT.md
                 (harness defaults), docs/ literacy or aims, --docs blanks
                 (slos.md, aims.md, …), workspace stubs (assignments/, …)
-  Usually no:   .agents/, .grok/, .claude/, .codex/, .symkit/
+  Usually no:   .agents/, .grok/, .claude/, .codex/, .symkit/,
+                .kiro/skills/, .kiro/agents/, .kiro/steering/symkit/
   Education:    staff / instructor / ta packs stay off student-facing git.
 
 ONE HARNESS PER TARGET

@@ -73,7 +73,7 @@ pub enum Error {
         role: String,
         name: String,
     },
-    #[error("unknown adapter '{0}' (grok|claude|codex|all|none)")]
+    #[error("unknown adapter '{0}' (grok|claude|codex|kiro|all|none)")]
     UnknownAdapter(String),
     #[error("missing target directory")]
     MissingTarget,
