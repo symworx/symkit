@@ -21,7 +21,10 @@ use clap::{
     Subcommand,
 };
 use symkit::{
-    adapters::resolve_adapters,
+    adapters::{
+        all_adapters,
+        resolve_adapters,
+    },
     catalog::Catalog,
     error::{
         Error,
@@ -68,7 +71,7 @@ enum Command {
     Init(WorkArgs),
     /// Install packs into an existing repo
     #[command(
-        long_about = "Install a harness into an existing directory. The target must already exist.\nPass --scaffold only if you also want workspace stubs.\nPass --docs <id> to copy a catalogued blank into docs/ or documents/ (no overwrite unless --force).\nPass --root instead of a directory to install into $HOME for every Grok, Claude, and Codex session."
+        long_about = "Install a harness into an existing directory. The target must already exist.\nPass --scaffold only if you also want workspace stubs.\nPass --docs <id> to copy a catalogued blank into docs/ or documents/ (no overwrite unless --force).\nPass --root instead of a directory to install into $HOME for every Grok, Claude, Codex, and Kiro session."
     )]
     Install(WorkArgs),
     /// Remove a symkit install recorded in .symkit/state.yaml
@@ -80,7 +83,7 @@ enum Command {
     Adapt {
         /// Target directory (already installed)
         target: PathBuf,
-        /// Adapter set: grok, claude, codex, all, none
+        /// Adapter set: grok, claude, codex, kiro, all, none
         #[arg(long)]
         adapters: Option<String>,
         /// Add one adapter (repeatable)
@@ -115,7 +118,7 @@ struct UninstallArgs {
 struct WorkArgs {
     /// Target directory
     target: Option<PathBuf>,
-    /// Install into $HOME so Grok, Claude, and Codex load the harness in every session
+    /// Install into $HOME so Grok, Claude, Codex, and Kiro load the harness in every session
     #[arg(long)]
     root: bool,
     /// Harness id (`symkit list`)
@@ -130,7 +133,7 @@ struct WorkArgs {
     /// Extra in-catalog pack on top of the role
     #[arg(long = "also", action = clap::ArgAction::Append)]
     also: Vec<String>,
-    /// Adapter set: grok, claude, codex, all, none (default: grok)
+    /// Adapter set: grok, claude, codex, kiro, all, none (default: grok)
     #[arg(long)]
     adapters: Option<String>,
     /// Add one adapter (repeatable)
@@ -404,7 +407,7 @@ fn run_work(
     let adapter_default_ref: &[String] =
         if args.root && args.adapters.is_none() && args.adapter.is_empty() && !args.adapters_all {
             adapter_default = if catalog.adapters.all.is_empty() {
-                vec!["grok".into(), "claude".into(), "codex".into()]
+                all_adapters()
             } else {
                 catalog.adapters.all.clone()
             };
@@ -490,6 +493,7 @@ fn user_home() -> Result<PathBuf> {
 fn warn_relocated_config_homes(home: &Path) {
     warn_if_relocated("GROK_HOME", home.join(".grok"));
     warn_if_relocated("CODEX_HOME", home.join(".codex"));
+    warn_if_relocated("KIRO_HOME", home.join(".kiro"));
 }
 
 fn warn_if_relocated(var: &str, expected: PathBuf) {

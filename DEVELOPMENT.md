@@ -107,10 +107,11 @@ tests/smoke.sh        installer behavior
    `AGENTS.md` (created if missing; never replaced). Optional `--docs <id>`
    copies catalogued templates into `docs/` or `documents/` (detected;
    `--docs-root` if both exist) without overwrite unless `--force`.
-7. Selected adapters mirror `.agents/` into `.grok/`, `.claude/`, and/or
-   `.codex/` (default: grok).
+7. Selected adapters mirror `.agents/` into `.grok/`, `.claude/`,
+   `.codex/`, and/or `.kiro/` (default: grok). Kiro rules land in
+   `.kiro/steering/symkit/`. Kiro does not replace the rest of `.kiro/`.
 8. Target `.gitignore` is updated additively (`.agents/`, vendor trees,
-   `.symkit/`).
+   the symkit-owned `.kiro/` slices, `.symkit/`).
 9. `.symkit/state.yaml` records harness, role, packs, adapters.
 10. The installer **never commits**.
 

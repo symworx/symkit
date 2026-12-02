@@ -13,7 +13,20 @@ use std::{
 use crate::error::Result;
 
 const PATTERNS: &[&str] = &[
-    ".agents/", ".grok/", ".claude/", ".codex/", ".symkit/", "*~", ".*.swp", ".*.swo", "*.un~", "\\#*\\#", ".#*",
+    ".agents/",
+    ".grok/",
+    ".claude/",
+    ".codex/",
+    ".kiro/steering/symkit/",
+    ".kiro/skills/",
+    ".kiro/agents/",
+    ".symkit/",
+    "*~",
+    ".*.swp",
+    ".*.swo",
+    "*.un~",
+    "\\#*\\#",
+    ".#*",
 ];
 const MARKER_BEGIN: &str = "# BEGIN symkit agent trees (do not commit)";
 const MARKER_END: &str = "# END symkit agent trees";
@@ -31,6 +44,23 @@ pub fn ensure_agent_gitignore(target: &Path) -> Result<String> {
     if missing.is_empty() {
         println!("  gitignore: agent trees already covered");
         return Ok("covered".into());
+    }
+
+    if let Some(end_at) = existing.find(MARKER_END) {
+        if existing[..end_at].contains(MARKER_BEGIN) {
+            let mut insertion = String::new();
+            for pattern in &missing {
+                insertion.push_str(pattern);
+                insertion.push('\n');
+            }
+            let mut out = String::new();
+            out.push_str(&existing[..end_at]);
+            out.push_str(&insertion);
+            out.push_str(&existing[end_at..]);
+            fs::write(&gi, out)?;
+            println!("  gitignore: ensured {}", missing.join(" "));
+            return Ok(missing.join(" "));
+        }
     }
 
     let mut f = OpenOptions::new().append(true).open(&gi)?;
@@ -131,6 +161,27 @@ mod tests {
         ensure_agent_gitignore(dir.path()).unwrap();
         let again = fs::read_to_string(dir.path().join(".gitignore")).unwrap();
         assert_eq!(again.matches("# BEGIN symkit agent trees").count(), 1);
+        assert!(again.contains(".kiro/skills/"));
+        assert!(again.contains(".kiro/steering/symkit/"));
+        assert!(again.contains(".kiro/agents/"));
+    }
+
+    #[test]
+    fn missing_pattern_joins_existing_block() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(".gitignore");
+        fs::write(
+            &path,
+            "# BEGIN symkit agent trees (do not commit)\n.agents/\n# END symkit agent trees\n",
+        )
+        .unwrap();
+        ensure_agent_gitignore(dir.path()).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("# BEGIN symkit agent trees").count(), 1);
+        let end = text.find("# END symkit agent trees").unwrap();
+        assert!(text[..end].contains(".agents/"));
+        assert!(text[..end].contains(".kiro/skills/"));
+        assert!(text[..end].contains(".kiro/steering/symkit/"));
     }
 
     #[test]

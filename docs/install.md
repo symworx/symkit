@@ -145,23 +145,37 @@ symkit install DIR --harness education --role instructor --adapters all
 symkit adapt DIR --adapters none   # does not delete existing vendor trees
 ```
 
-Default: `grok` only.
+Default: `grok` only. `--adapters all` also writes Kiro:
+
+| Canonical | Kiro path |
+|:----------|:----------|
+| `.agents/rules/` | `.kiro/steering/symkit/` |
+| `AGENTS-SYMKIT.md` | `.kiro/steering/symkit/AGENTS-SYMKIT.md` |
+| `.agents/skills/<name>/` | `.kiro/skills/<name>/` |
+| `.agents/agents/<name>.md` | `.kiro/agents/<name>.md` (adds `resources`; leaves `tools` unset) |
+
+Files you already have under `.kiro/specs/`, `.kiro/hooks/`, `.kiro/settings/`,
+and `.kiro/steering/` outside `symkit/` stay. A skill or agent you added
+beside the managed names stays. The installer gitignores
+`.kiro/steering/symkit/`, `.kiro/skills/`, and `.kiro/agents/`. It does not
+gitignore the rest of `.kiro/`.
 
 ## User home (`--root`)
 
-Install the same harness into your home directory so a new Grok, Claude, or
-Codex session loads it without a per-repo install:
+Install the same harness into your home directory so a new Grok, Claude,
+Codex, or Kiro session loads it without a per-repo install:
 
 ```bash
 symkit install --root --harness engineering --role engineer --yes
 ```
 
-Adapters default to `all` (`--adapters` still wins). Files land in the same
-relative places a project install uses, with `$HOME` as the target:
-`~/.agents/`, `~/.grok/`, `~/.claude/`, and `~/.codex/`. The harness overlay
-is `~/.grok/rules/AGENTS-SYMKIT.md`, `~/.claude/CLAUDE.md`, and
-`~/.codex/AGENTS.md`. This command does not write `~/AGENTS.md` or
-`~/.gitignore`.
+Adapters default to `all` (`--adapters` still wins): grok, claude, codex,
+and kiro. Files land in the same relative places a project install uses,
+with `$HOME` as the target: `~/.agents/`, `~/.grok/`, `~/.claude/`,
+`~/.codex/`, and `~/.kiro/`. The harness overlay is
+`~/.grok/rules/AGENTS-SYMKIT.md`, `~/.claude/CLAUDE.md`,
+`~/.codex/AGENTS.md`, and `~/.kiro/steering/AGENTS-SYMKIT.md`. This command
+does not write `~/AGENTS.md` or `~/.gitignore`.
 
 `--scaffold`, `--docs`, and `--migration-docs` stay on project installs.
 `symkit init` does not take `--root`. A skill you already had under
@@ -184,7 +198,8 @@ a home install. `--dry-run` prints the plan and removes nothing.
 ## What not to do
 
 - Do not run init/install against the symkit repo itself.
-- Do not commit `.agents/`, `.grok/`, `.claude/`, `.codex/`, or `.symkit/`.
+- Do not commit `.agents/`, `.grok/`, `.claude/`, `.codex/`, `.symkit/`,
+  `.kiro/skills/`, `.kiro/agents/`, or `.kiro/steering/symkit/`.
 - Do not push staff/instructor/ta packs to a student-visible branch.
 - Do not pass `--scaffold` on a tree created by `symcourse`.
 - Do not install education `--role instructor` and then `--role learner` on

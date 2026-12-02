@@ -10,7 +10,7 @@ kit:
 
 adapters:
   default: [grok]
-  all: [grok, claude, codex]
+  all: [grok, claude, codex, kiro]
   grok:
     rules: .grok/rules
     skills: .grok/skills
@@ -22,6 +22,11 @@ adapters:
     agents: .claude/agents
   codex:
     skills: .codex/skills
+  kiro:
+    # Project rules and the harness overlay. Home overlay is .kiro/steering/AGENTS-SYMKIT.md.
+    rules: .kiro/steering/symkit
+    skills: .kiro/skills
+    agents: .kiro/agents
 
 canonical:
   agents_md: AGENTS.md

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Kiro adapter. `--adapter kiro` and `--adapters all` write
+  `.kiro/skills/`, `.kiro/agents/` (with `resources`, `tools` left unset),
+  and `.kiro/steering/symkit/` (rules plus the harness overlay). A project
+  install still defaults to grok. `install --root` includes kiro with the
+  other adapters and writes `~/.kiro/steering/AGENTS-SYMKIT.md`. Specs,
+  hooks, settings, and steering files outside `symkit/` are left in place.
+  Gitignore covers the three symkit-owned slices, not all of `.kiro/`.
+  `KIRO_HOME` gets the same `--root` warning as `GROK_HOME` and `CODEX_HOME`.
 - `symkit help` prints the same usage text as `symkit --help`.
 
 ## [0.4.0] - 2026-10-29
