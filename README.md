@@ -68,6 +68,7 @@ examples/             how to add a custom overlay
 | `symkit init [dir]` | Create or activate a workspace |
 | `symkit install <dir>` | Install packs into an existing repo |
 | `symkit adapt <dir>` | Rewrite vendor adapters only |
+| `symkit export <dir>` | Bedrock AgentCore and Foundry artifacts (no deploy) |
 | `symkit guide` | Big-picture flow, cargo vs clone, what to commit |
 | `symkit help` | Same usage text as `symkit --help` |
 

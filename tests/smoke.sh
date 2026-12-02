@@ -36,6 +36,9 @@ diff -q <("$CLI" help) <("$CLI" --help) >/dev/null || fail "help matches --help"
 "$CLI" show education | grep -q '^slos	' || fail "show education slos template"
 "$CLI" show research | grep -q '^aims	' || fail "show research aims template"
 "$CLI" show research | grep -q '^protocol	' || fail "show research protocol template"
+"$CLI" export --help | grep -q -- '--to' || fail "export --to"
+"$CLI" export --help | grep -q -- '--all' || fail "export --all"
+"$CLI" guide | grep -q 'docs/export.md' || fail "guide export"
 
 # materials then instructor
 T1="$WORKDIR/course"
@@ -495,6 +498,62 @@ grep -q 'BEGIN symkit harness' "$T_UN/AGENTS.md" && fail "uninstall must strip h
 # project install still writes gitignore and AGENTS.md
 grep -q '.agents/' "$T1/.gitignore" || fail "project gitignore agents"
 [[ -f "$T1/AGENTS.md" ]] || fail "project AGENTS.md"
+
+# export: one role, both targets
+T_EX="$WORKDIR/export-eng"
+"$CLI" export "$T_EX" --to all --harness engineering --role engineer --yes >/dev/null
+[[ -f "$T_EX/bedrock/engineering/engineer/harness.yaml" ]] || fail "bedrock harness.yaml"
+[[ -f "$T_EX/bedrock/engineering/engineer/system-prompt.md" ]] || fail "bedrock prompt"
+[[ -f "$T_EX/bedrock/engineering/engineer/skills/write-tests/SKILL.md" ]] || fail "bedrock skill"
+[[ -f "$T_EX/foundry/engineering/engineer/agent.yaml" ]] || fail "foundry agent"
+grep -q 'kind: prompt' "$T_EX/foundry/engineering/engineer/agent.yaml" || fail "foundry kind"
+if grep -E '^model:' "$T_EX/bedrock/engineering/engineer/harness.yaml"; then
+  fail "bedrock harness.yaml set a model"
+fi
+if grep -E '^model:' "$T_EX/foundry/engineering/engineer/agent.yaml"; then
+  fail "foundry agent.yaml set a model"
+fi
+if grep -q 'executionRoleArn' "$T_EX/bedrock/engineering/engineer/harness.yaml"; then
+  fail "bedrock harness.yaml set an execution role"
+fi
+[[ -f "$T_EX/index.md" ]] || fail "export index"
+[[ -f "$T_EX/bedrock/engineering/engineer/EXPORT_NOTES.md" ]] || fail "bedrock notes"
+
+# staff and learner stay separate; a second export leaves the first artifact
+T_ED="$WORKDIR/export-edu"
+"$CLI" export "$T_ED" --to bedrock --harness education --role instructor --yes >/dev/null
+[[ -d "$T_ED/bedrock/education/instructor/skills/course-prep" ]] || fail "instructor course-prep"
+"$CLI" export "$T_ED" --to bedrock --harness education --role learner --yes >/dev/null
+[[ -d "$T_ED/bedrock/education/learner/skills/course-prep" ]] && fail "learner course-prep"
+[[ -d "$T_ED/bedrock/education/instructor/skills/course-prep" ]] || fail "learner export removed instructor"
+
+# pack export is core plus that pack, not role skills
+T_PACK="$WORKDIR/export-pack"
+"$CLI" export "$T_PACK" --to foundry --harness education --pack learner --yes >/dev/null
+[[ -f "$T_PACK/foundry/education/packs/learner/agent.yaml" ]] || fail "pack agent"
+[[ -d "$T_PACK/foundry/education/packs/learner/skills/check-citations" ]] || fail "pack always skill"
+[[ -d "$T_PACK/foundry/education/packs/learner/skills/lab-tutor" ]] && fail "pack included a role skill"
+
+# --all is one artifact per role, not packs and not one merged agent
+T_ALL="$WORKDIR/export-all"
+"$CLI" export "$T_ALL" --to bedrock --all --yes >/dev/null
+[[ -d "$T_ALL/bedrock/comedy/comedian" ]] || fail "all comedian"
+[[ -d "$T_ALL/bedrock/education/learner" ]] || fail "all learner"
+[[ -d "$T_ALL/bedrock/education/packs" ]] && fail "all wrote packs"
+
+if "$CLI" export "$ROOT" --to bedrock --harness education --role learner --yes >/dev/null 2>"$WORKDIR/export-err"; then
+  fail "export must refuse the kit repo"
+fi
+grep -q 'refusing to export' "$WORKDIR/export-err" || fail "export refuse message"
+
+T_DRY="$WORKDIR/export-dry"
+"$CLI" export "$T_DRY" --to bedrock --harness education --role learner --dry-run >/dev/null
+[[ -d "$T_DRY/bedrock" ]] && fail "dry-run wrote bedrock"
+
+if "$CLI" export "$WORKDIR/export-need-yes" --to bedrock --harness education --role learner >/dev/null 2>"$WORKDIR/need-yes"; then
+  fail "export without --yes must fail off a TTY"
+fi
+grep -q -- '--yes' "$WORKDIR/need-yes" || fail "export need-yes message"
 
 pass "all smoke checks"
 echo "WORKDIR was $WORKDIR (removed)"

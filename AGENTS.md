@@ -19,7 +19,7 @@ symkit is a **content + installer** kit, not an application server.
   `.agents/{rules,skills,agents}`, `docs/`)
 - **Engine:** Rust crate (`src/`) + `catalog.yaml`
 - **Front door:** `cli/symkit` shim → `target/debug/symkit`
-  (`list`, `show`, `init`, `install`, `adapt`)
+  (`list`, `show`, `init`, `install`, `adapt`, `export`)
 - **Adapters:** optional mirrors of `.agents/` into `.grok/`, `.claude/`,
   `.codex/`, and `.kiro/` (default: grok; `all` includes kiro)
 
@@ -36,6 +36,7 @@ Containerfile, org overlays) belong in `csymd/symcourse`, not new
   course IDs in `src/`.
 - Preview before write. Never commit or push from the installer.
 - Refuse `init` / `install` when the target *is* this repo.
+- Refuse `export` when the destination is this repo or a path inside it.
 - Privilege is **pack-based**: TA installs prune instructor-only skills;
   learner installs must not drop staff trees onto disk.
 - Pack `AGENTS.md` in a target is `AGENTS-SYMKIT.md` (last pack wins). A
@@ -98,6 +99,7 @@ Requires rustup with **stable** (build/clippy/test) and **nightly**
 | [`catalog.yaml`](catalog.yaml) | Harnesses, packs, roles, prune, adapters, `--docs` templates |
 | [`src/catalog.rs`](src/catalog.rs) | Load + resolve |
 | [`src/install.rs`](src/install.rs) | Scaffold, merge, prune, state |
+| [`src/export.rs`](src/export.rs) | Bedrock AgentCore and Foundry artifacts |
 | [`src/adapters.rs`](src/adapters.rs) | Vendor mirrors |
 | [`src/main.rs`](src/main.rs) | clap CLI |
 | [`cli/symkit`](cli/symkit) | Shim that builds/execs the debug binary |

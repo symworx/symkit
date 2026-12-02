@@ -197,7 +197,9 @@ a home install. `--dry-run` prints the plan and removes nothing.
 
 ## What not to do
 
-- Do not run init/install against the symkit repo itself.
+- Do not run init/install/export against the symkit repo itself.
+  Export writes Bedrock and Foundry artifacts outside this repo
+  ([export.md](export.md)). It does not deploy.
 - Do not commit `.agents/`, `.grok/`, `.claude/`, `.codex/`, `.symkit/`,
   `.kiro/skills/`, `.kiro/agents/`, or `.kiro/steering/symkit/`.
 - Do not push staff/instructor/ta packs to a student-visible branch.

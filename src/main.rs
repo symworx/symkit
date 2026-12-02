@@ -30,6 +30,7 @@ use symkit::{
         Error,
         Result,
     },
+    export,
     help,
     install::{
         self,
@@ -79,6 +80,11 @@ enum Command {
         long_about = "Remove the harness symkit recorded in .symkit/state.yaml.\nManaged skills, agents, and rules are deleted. Other files stay.\nPass --root to uninstall the home install. Scaffold, docs, and migration-docs are left in place."
     )]
     Uninstall(UninstallArgs),
+    /// Write Bedrock and Foundry artifacts (no deploy)
+    #[command(
+        long_about = "Write reviewable artifacts for Amazon Bedrock AgentCore and Microsoft Foundry.\nDoes not deploy, commit, or choose a model.\n\n--to bedrock, --to foundry, or --to all (both targets).\n--harness H exports every role of that harness, one artifact each.\n--harness H --role R exports that role.\n--harness H --pack P exports that pack plus core rules and always-on skills (not role skills). Repeat --pack.\n--all exports every active role, one artifact each. It does not merge agents and does not take --harness, --role, or --pack."
+    )]
+    Export(ExportArgs),
     /// Rewrite vendor adapters only
     Adapt {
         /// Target directory (already installed)
@@ -97,6 +103,33 @@ enum Command {
     Guide,
     /// Show usage
     Help,
+}
+
+#[derive(Args)]
+struct ExportArgs {
+    /// Destination directory (created if needed)
+    dest: PathBuf,
+    /// Target: bedrock, foundry, or all (repeatable)
+    #[arg(long = "to", value_name = "TARGET", action = clap::ArgAction::Append, required = true)]
+    to: Vec<String>,
+    /// Harness id (`symkit list`)
+    #[arg(long)]
+    harness: Option<String>,
+    /// One role in that harness
+    #[arg(long)]
+    role: Option<String>,
+    /// One pack (repeatable). Does not include role skills
+    #[arg(long = "pack", action = clap::ArgAction::Append)]
+    pack: Vec<String>,
+    /// Every active role, one artifact each
+    #[arg(long)]
+    all: bool,
+    /// Write without prompting
+    #[arg(long = "yes", short = 'y')]
+    yes: bool,
+    /// Print the plan and exit
+    #[arg(long)]
+    dry_run: bool,
 }
 
 #[derive(Args, Default)]
@@ -226,6 +259,18 @@ fn run() -> Result<()> {
         Some(Command::Init(args)) => cmd_init(&kit_root, &catalog, args),
         Some(Command::Install(args)) => cmd_install(&kit_root, &catalog, args),
         Some(Command::Uninstall(args)) => cmd_uninstall(&catalog, args),
+        Some(Command::Export(args)) => export::run(&export::ExportRequest {
+            kit_root,
+            dest: args.dest,
+            catalog,
+            targets: args.to,
+            harness: args.harness,
+            role: args.role,
+            packs: args.pack,
+            all: args.all,
+            yes: args.yes,
+            dry_run: args.dry_run,
+        }),
         Some(Command::Adapt {
             target,
             adapters,

@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Gitignore covers the three symkit-owned slices, not all of `.kiro/`.
   `KIRO_HOME` gets the same `--root` warning as `GROK_HOME` and `CODEX_HOME`.
 - `symkit help` prints the same usage text as `symkit --help`.
+- `symkit export` writes reviewable Amazon Bedrock AgentCore and Microsoft
+  Foundry artifacts. One role, one pack, every role of a harness, or `--all`
+  for every active role (one artifact each, not one merged agent). `--to all`
+  writes both targets. Model, execution role, and tool connections are left
+  unset. See [docs/export.md](docs/export.md).
 
 ## [0.4.0] - 2026-10-29
 

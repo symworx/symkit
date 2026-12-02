@@ -59,16 +59,18 @@ cargo run -- list
 
 # Dry-run a real target (no writes)
 ./cli/symkit install /path/to/existing --harness research --role researcher --dry-run
+./cli/symkit export /tmp/symkit-out --to all --harness education --role instructor --dry-run
 ```
 
-Do **not** run `init` / `install` against this repository. The CLI refuses
-that (`catalog.yaml` + `harnesses/` present).
+Do **not** run `init` / `install` / `export` against this repository. The CLI
+refuses that (`catalog.yaml` + `harnesses/` present). Export also refuses a
+destination inside the repo.
 
 ## Repository structure
 
 ```text
 Cargo.toml            Rust installer crate
-src/                  catalog, install, adapters, gitignore
+src/                  catalog, install, export, adapters, gitignore
 catalog.yaml          harnesses, packages, roles, adapters (source of truth)
 cli/symkit            thin shim → target/debug/symkit
 core/rules/           installed into every target (.agents/rules/)

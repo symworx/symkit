@@ -23,12 +23,15 @@ EXAMPLES
   symkit install --root --harness engineering --role engineer
   symkit uninstall --root
   symkit uninstall ~/study
+  symkit export ~/out --to all --harness education --role instructor
 
 WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
          (never replaces existing), .agents/, pack docs/, vendor adapters
          (default: grok), additive .gitignore, .symkit/state.yaml
 ROOT     install --root   same packs into $HOME (.grok .claude .agents .codex .kiro)
-SKIPS    git commit, network, installing into this kit repo
+EXPORT   symkit export DIR --to bedrock|foundry|all
+         one role, one pack, one harness, or --all (every active role)
+SKIPS    git commit, network, installing or exporting into this kit repo
 
   Full flow:  symkit guide
   Install:    docs/install.md
@@ -113,6 +116,14 @@ COURSE REPOS
   Kit-only folder stubs: init --scaffold.
   --migration-docs: local PDF/DOCX dump dir (migrate-course skill).
 
+EXPORT
+  symkit export DIR --to bedrock|foundry|all --harness H [--role R | --pack P]
+  symkit export DIR --to all --all
+  Reviewable Bedrock AgentCore and Foundry prompt files. No deploy and
+  no chosen model. --all writes one artifact per active role. --to all
+  means both targets. --pack includes core rules and always-on skills,
+  not role skills. See docs/export.md.
+
 MORE
   docs/install.md    user how-to
   docs/ux.md         preview / merge / privilege
@@ -133,6 +144,7 @@ mod tests {
             "symkit list",
             "symkit init",
             "symkit guide",
+            "symkit export",
             "Nothing is committed",
         ] {
             assert!(AFTER_HELP.contains(needle), "after_help missing {needle:?}");
@@ -154,6 +166,8 @@ mod tests {
             "symcourse",
             "--symkit",
             "migration-docs",
+            "EXPORT",
+            "docs/export.md",
         ] {
             assert!(g.contains(needle), "guide missing {needle:?}");
         }
