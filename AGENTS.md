@@ -54,8 +54,11 @@ Containerfile, org overlays) belong in `csymd/symcourse`, not new
 - Avoid over-engineering: no plugin marketplace, no npm/pip publish, no
   web UI in v1.
 - Keep package `AGENTS.md` short. Long procedures belong in `SKILL.md`.
-- One harness per target (warn if a second is installed). Do not invent
-  multi-harness merge semantics.
+- One harness per project target (warn if a second is installed). A
+  `--user` home install can hold several harnesses: agents and skills
+  accumulate, and a reinstall updates that harness only. Harness rules
+  and the overlay stay on the project. Do not merge two harnesses into
+  one agent or one `AGENTS-SYMKIT.md`.
 - Copyright headers: engine (`src/`, CLI) and pack-owned installed content
   (`AGENTS-SYMKIT.md` from package `AGENTS.md`, `.agents/`, pack `docs/`,
   `core/rules/`, `core/library/skills/`). Not on workspace stubs, the

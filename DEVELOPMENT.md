@@ -197,6 +197,7 @@ Rust / C-style: `//`. Python, shell, YAML, TOML: `#`. Markdown: an HTML comment.
 - `--docs` copy-if-missing, `documents/` dest, ambiguous docs-root
 - research, ai, product, creative, performance, and engineering scaffolds
 - install into this repo refused
+- `--user` keeps a second harness's agents and skips harness rules
 - gitignore is additive
 
 If you change prune, adapters, scaffold, or catalog resolve, add a unit test

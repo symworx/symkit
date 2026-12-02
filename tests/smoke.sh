@@ -400,8 +400,11 @@ if "$CLI" install "$T_SLO" --harness education --role materials --docs nope --ye
 fi
 grep -q 'unknown doc template' "$WORKDIR/err-tmpl" || fail "unknown template message"
 
-# root install: fake HOME, never the real one
-"$CLI" install --help | grep -q -- '--root' || fail "install --root flag"
+# user install: fake HOME, never the real one
+"$CLI" install --help | grep -q -- '--user' || fail "install --user flag"
+if "$CLI" install --help | grep -q -- '--root'; then
+  fail "--root should stay a hidden alias"
+fi
 T_HOME="$WORKDIR/home"
 mkdir -p "$T_HOME/.grok/skills/qc-things" "$T_HOME/.kiro/skills/qc-things" "$T_HOME/.kiro/steering" "$T_HOME/.kiro/specs"
 printf 'personal\n' > "$T_HOME/.grok/skills/qc-things/SKILL.md"
@@ -409,63 +412,87 @@ printf 'personal\n' > "$T_HOME/.kiro/skills/qc-things/SKILL.md"
 printf '# Product\n' > "$T_HOME/.kiro/steering/product.md"
 printf 'spec\n' > "$T_HOME/.kiro/specs/idea.md"
 env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
-  "$CLI" install --root --harness engineering --role engineer --yes
-[[ -f "$T_HOME/.grok/agents/engineer.md" ]] || fail "root grok agent"
-[[ -f "$T_HOME/.grok/skills/write-tests/SKILL.md" ]] || fail "root grok skill"
-[[ -f "$T_HOME/.grok/rules/AGENTS-SYMKIT.md" ]] || fail "root grok overlay"
-[[ -f "$T_HOME/.agents/skills/write-tests/SKILL.md" ]] || fail "root agents skill"
-[[ -f "$T_HOME/.claude/CLAUDE.md" ]] || fail "root claude pointer"
-grep -q '@AGENTS-SYMKIT.md' "$T_HOME/.claude/CLAUDE.md" || fail "root claude import"
-[[ -f "$T_HOME/.codex/AGENTS.md" ]] || fail "root codex agents"
-grep -q '@AGENTS-SYMKIT.md' "$T_HOME/.codex/AGENTS.md" || fail "root codex import"
-[[ -f "$T_HOME/.kiro/skills/write-tests/SKILL.md" ]] || fail "root kiro skill"
-[[ -f "$T_HOME/.kiro/agents/engineer.md" ]] || fail "root kiro agent"
-grep -F -q 'skill://~/.kiro/skills/**/SKILL.md' "$T_HOME/.kiro/agents/engineer.md" || fail "root kiro resources"
-[[ -f "$T_HOME/.kiro/steering/AGENTS-SYMKIT.md" ]] || fail "root kiro overlay"
-[[ -f "$T_HOME/.kiro/steering/symkit/secrets.md" ]] || fail "root kiro rule"
+  "$CLI" install --root --harness engineering --role engineer --dry-run >/dev/null \
+  || fail "--root alias should still run"
+env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
+  "$CLI" install --user --harness engineering --role engineer --yes
+[[ -f "$T_HOME/.grok/agents/engineer.md" ]] || fail "user grok agent"
+[[ -f "$T_HOME/.grok/skills/write-tests/SKILL.md" ]] || fail "user grok skill"
+[[ -f "$T_HOME/.grok/rules/secrets.md" ]] || fail "user core rule"
+[[ -f "$T_HOME/.grok/rules/AGENTS-SYMKIT.md" ]] && fail "user install must not write harness overlay"
+[[ -f "$T_HOME/.agents/rules/match-repo.md" ]] && fail "user install must not copy harness rules"
+[[ -f "$T_HOME/.agents/skills/write-tests/SKILL.md" ]] || fail "user agents skill"
+[[ -f "$T_HOME/.claude/CLAUDE.md" ]] && fail "user install must not write claude pointer"
+[[ -f "$T_HOME/.codex/AGENTS.md" ]] && fail "user install must not write codex pointer"
+[[ -f "$T_HOME/.kiro/skills/write-tests/SKILL.md" ]] || fail "user kiro skill"
+[[ -f "$T_HOME/.kiro/agents/engineer.md" ]] || fail "user kiro agent"
+grep -F -q 'skill://~/.kiro/skills/**/SKILL.md' "$T_HOME/.kiro/agents/engineer.md" || fail "user kiro resources"
+[[ -f "$T_HOME/.kiro/steering/AGENTS-SYMKIT.md" ]] && fail "user install must not write kiro overlay"
+[[ -f "$T_HOME/.kiro/steering/symkit/secrets.md" ]] || fail "user kiro core rule"
 grep -q '^personal$' "$T_HOME/.kiro/skills/qc-things/SKILL.md" || fail "kiro unmanaged skill stays"
 grep -q '# Product' "$T_HOME/.kiro/steering/product.md" || fail "kiro product.md stays"
 [[ -f "$T_HOME/.kiro/specs/idea.md" ]] || fail "kiro spec stays"
-[[ -f "$T_HOME/.symkit/state.yaml" ]] || fail "root state"
-grep -q '^managed_skills: ' "$T_HOME/.symkit/state.yaml" || fail "root managed skills"
-[[ -f "$T_HOME/.gitignore" ]] && fail "root must not write gitignore"
-[[ -f "$T_HOME/AGENTS.md" ]] && fail "root must not write AGENTS.md"
-[[ -f "$T_HOME/AGENTS-SYMKIT.md" ]] && fail "root must not write overlay at home"
-[[ -f "$T_HOME/CLAUDE.md" ]] && fail "root must not write CLAUDE.md at home"
+[[ -f "$T_HOME/.symkit/state.yaml" ]] || fail "user state"
+grep -q '^- harness: engineering$' "$T_HOME/.symkit/state.yaml" || fail "user state lists engineering"
+[[ -f "$T_HOME/.gitignore" ]] && fail "user install must not write gitignore"
+[[ -f "$T_HOME/AGENTS.md" ]] && fail "user install must not write AGENTS.md"
+[[ -f "$T_HOME/AGENTS-SYMKIT.md" ]] && fail "user install must not write overlay at home"
+[[ -f "$T_HOME/CLAUDE.md" ]] && fail "user install must not write CLAUDE.md at home"
 grep -q '^personal$' "$T_HOME/.grok/skills/qc-things/SKILL.md" || fail "unmanaged skill stays"
 
 env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
-  "$CLI" install --root --harness engineering --role materials --yes
-[[ -f "$T_HOME/.grok/agents/engineer.md" ]] && fail "root should prune managed engineer"
-[[ -f "$T_HOME/.agents/agents/engineer.md" ]] && fail "root should prune canonical engineer"
-[[ -f "$T_HOME/.kiro/agents/engineer.md" ]] && fail "root should prune kiro engineer"
-[[ -d "$T_HOME/.kiro/skills/write-tests" ]] && fail "root should prune kiro write-tests"
+  "$CLI" install --user --harness research --role researcher --yes
+[[ -f "$T_HOME/.grok/agents/engineer.md" ]] || fail "second harness must keep engineer"
+[[ -f "$T_HOME/.grok/agents/researcher.md" ]] || fail "research agent"
+[[ -f "$T_HOME/.grok/agents/reviewer.md" ]] || fail "reviewer agent"
+[[ -f "$T_HOME/.agents/rules/aims-as-truth.md" ]] && fail "user install must not copy research rules"
+[[ -f "$T_HOME/.grok/skills/write-tests/SKILL.md" ]] || fail "engineering skill stays beside research"
+grep -q '^- harness: research$' "$T_HOME/.symkit/state.yaml" || fail "state lists research"
+
+env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
+  "$CLI" install --user --harness engineering --role materials --yes
+[[ -f "$T_HOME/.grok/agents/engineer.md" ]] && fail "user should prune managed engineer"
+[[ -f "$T_HOME/.agents/agents/engineer.md" ]] && fail "user should prune canonical engineer"
+[[ -f "$T_HOME/.kiro/agents/engineer.md" ]] && fail "user should prune kiro engineer"
+[[ -d "$T_HOME/.kiro/skills/write-tests" ]] && fail "user should prune kiro write-tests"
+[[ -f "$T_HOME/.grok/agents/researcher.md" ]] || fail "materials switch must keep researcher"
 grep -q '^personal$' "$T_HOME/.kiro/skills/qc-things/SKILL.md" || fail "kiro unmanaged skill stays after switch"
 grep -q '^personal$' "$T_HOME/.grok/skills/qc-things/SKILL.md" || fail "unmanaged skill stays after switch"
 
 if env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
-  "$CLI" install --root --harness engineering --role engineer --scaffold --yes \
-  2>"$WORKDIR/err-root-scaffold"; then
-  fail "root --scaffold should fail"
+  "$CLI" install --user --harness engineering --role engineer --scaffold --yes \
+  2>"$WORKDIR/err-user-scaffold"; then
+  fail "user --scaffold should fail"
 fi
-grep -q -- '--scaffold' "$WORKDIR/err-root-scaffold" || fail "root scaffold message"
+grep -q -- '--scaffold' "$WORKDIR/err-user-scaffold" || fail "user scaffold message"
 [[ -f "$T_HOME/.grok/skills/qc-things/SKILL.md" ]] || fail "failed scaffold must not remove skills"
 
-if "$CLI" install "$T1" --root --harness engineering --role engineer --yes 2>"$WORKDIR/err-root-both"; then
-  fail "target and --root should fail"
+if "$CLI" install "$T1" --user --harness engineering --role engineer --yes 2>"$WORKDIR/err-user-both"; then
+  fail "target and --user should fail"
 fi
-grep -q 'not both' "$WORKDIR/err-root-both" || fail "target and --root message"
+grep -q 'not both' "$WORKDIR/err-user-both" || fail "target and --user message"
 
-if "$CLI" init --root --harness engineering --role engineer --yes 2>"$WORKDIR/err-init-root"; then
-  fail "init --root should fail"
+if "$CLI" init --user --harness engineering --role engineer --yes 2>"$WORKDIR/err-init-user"; then
+  fail "init --user should fail"
 fi
-grep -q 'install --root' "$WORKDIR/err-init-root" || fail "init --root message"
+grep -q 'install --user' "$WORKDIR/err-init-user" || fail "init --user message"
 
-# uninstall home install: managed names go, personal skill stays
+# one harness off the home menu; the other stays
 env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
-  "$CLI" uninstall --root --yes
+  "$CLI" uninstall --user --harness research --yes
+[[ -f "$T_HOME/.grok/agents/researcher.md" ]] && fail "uninstall --harness should remove researcher"
+[[ -f "$T_HOME/.grok/agents/reviewer.md" ]] && fail "uninstall --harness should remove reviewer"
+[[ -d "$T_HOME/.grok/skills/write-manuscript" ]] && fail "uninstall --harness should remove research skill"
+[[ -f "$T_HOME/.grok/skills/write-gherkin/SKILL.md" ]] || fail "shared skill stays while engineering remains"
+[[ -f "$T_HOME/.symkit/state.yaml" ]] || fail "partial uninstall must keep state"
+grep -q '^- harness: research$' "$T_HOME/.symkit/state.yaml" && fail "research record should be gone"
+grep -q '^- harness: engineering$' "$T_HOME/.symkit/state.yaml" || fail "engineering record stays"
+
+# uninstall the rest of the home install: managed names go, personal skill stays
+env -u GROK_HOME -u CODEX_HOME -u KIRO_HOME HOME="$T_HOME" \
+  "$CLI" uninstall --user --yes
 [[ -d "$T_HOME/.grok/skills/write-gherkin" ]] && fail "uninstall should remove managed skill"
-[[ -f "$T_HOME/.symkit/state.yaml" ]] && fail "uninstall should remove root state"
+[[ -f "$T_HOME/.symkit/state.yaml" ]] && fail "uninstall should remove user state"
 grep -q '^personal$' "$T_HOME/.grok/skills/qc-things/SKILL.md" || fail "uninstall must keep unmanaged skill"
 [[ -f "$T_HOME/.grok/rules/AGENTS-SYMKIT.md" ]] && fail "uninstall should remove grok overlay"
 [[ -d "$T_HOME/.kiro/skills/write-gherkin" ]] && fail "uninstall should remove kiro managed skill"

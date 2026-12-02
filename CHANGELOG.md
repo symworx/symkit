@@ -12,11 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Kiro adapter. `--adapter kiro` and `--adapters all` write
   `.kiro/skills/`, `.kiro/agents/` (with `resources`, `tools` left unset),
   and `.kiro/steering/symkit/` (rules plus the harness overlay). A project
-  install still defaults to grok. `install --root` includes kiro with the
-  other adapters and writes `~/.kiro/steering/AGENTS-SYMKIT.md`. Specs,
-  hooks, settings, and steering files outside `symkit/` are left in place.
+  install still defaults to grok. `install --user` includes kiro with the
+  other adapters. Specs, hooks, settings, and steering files outside
+  `symkit/` are left in place.
   Gitignore covers the three symkit-owned slices, not all of `.kiro/`.
-  `KIRO_HOME` gets the same `--root` warning as `GROK_HOME` and `CODEX_HOME`.
+  `KIRO_HOME` gets the same `--user` warning as `GROK_HOME` and `CODEX_HOME`.
+- `symkit install --user` is the home install. `--root` still works and is
+  hidden. Several harnesses can be installed: agents and skills accumulate,
+  and reinstalling a harness updates that harness only. Core rules
+  (`data-handling`, `secrets`) are copied. Harness rules and the overlay
+  stay on the project. `uninstall --user --harness H` removes one harness.
+  `uninstall --user` removes every home install.
 - `symkit help` prints the same usage text as `symkit --help`.
 - `symkit export` writes reviewable Amazon Bedrock AgentCore and Microsoft
   Foundry artifacts. One role, one pack, every role of a harness, or `--all`
