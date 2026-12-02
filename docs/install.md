@@ -160,33 +160,38 @@ beside the managed names stays. The installer gitignores
 `.kiro/steering/symkit/`, `.kiro/skills/`, and `.kiro/agents/`. It does not
 gitignore the rest of `.kiro/`.
 
-## User home (`--root`)
+## User home (`--user`)
 
-Install the same harness into your home directory so a new Grok, Claude,
-Codex, or Kiro session loads it without a per-repo install:
+Install agents and skills into your home directory so a new Grok, Claude,
+Codex, or Kiro session can use them without a per-repo install:
 
 ```bash
-symkit install --root --harness engineering --role engineer --yes
+symkit install --user --harness engineering --role engineer --yes
+symkit install --user --harness research --role researcher --yes
 ```
 
-Adapters default to `all` (`--adapters` still wins): grok, claude, codex,
-and kiro. Files land in the same relative places a project install uses,
-with `$HOME` as the target: `~/.agents/`, `~/.grok/`, `~/.claude/`,
-`~/.codex/`, and `~/.kiro/`. The harness overlay is
-`~/.grok/rules/AGENTS-SYMKIT.md`, `~/.claude/CLAUDE.md`,
-`~/.codex/AGENTS.md`, and `~/.kiro/steering/AGENTS-SYMKIT.md`. This command
-does not write `~/AGENTS.md` or `~/.gitignore`.
+Each command adds one harness. Agents and skills accumulate. Reinstalling
+a harness updates that harness only. Adapters default to `all`
+(`--adapters` still wins): grok, claude, codex, and kiro. Files land in
+`~/.agents/`, `~/.grok/`, `~/.claude/`, `~/.codex/`, and `~/.kiro/`.
+
+Core rules (`data-handling`, `secrets`) are copied. Harness rules and
+`AGENTS-SYMKIT.md` stay on the project install, where that written source
+of truth lives. This command does not write `~/AGENTS.md`,
+`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or `~/.gitignore`.
 
 `--scaffold`, `--docs`, and `--migration-docs` stay on project installs.
-`symkit init` does not take `--root`. A skill you already had under
-`~/.grok/skills/` is left in place unless an earlier `--root` install
-recorded that name. See [root-install.md](root-install.md).
+`symkit init` does not take `--user`. A skill you already had under
+`~/.grok/skills/` is left in place unless an earlier `--user` install
+recorded that name. `--root` is a hidden alias. See
+[root-install.md](root-install.md).
 
 ## Uninstall
 
 ```bash
 symkit uninstall /path/to/repo --yes
-symkit uninstall --root --yes
+symkit uninstall --user --harness research --yes
+symkit uninstall --user --yes
 ```
 
 Uninstall reads `.symkit/state.yaml` and removes the skills, agents, and
@@ -197,7 +202,9 @@ a home install. `--dry-run` prints the plan and removes nothing.
 
 ## What not to do
 
-- Do not run init/install against the symkit repo itself.
+- Do not run init/install/export against the symkit repo itself.
+  Export writes Bedrock and Foundry artifacts outside this repo
+  ([export.md](export.md)). It does not deploy.
 - Do not commit `.agents/`, `.grok/`, `.claude/`, `.codex/`, `.symkit/`,
   `.kiro/skills/`, `.kiro/agents/`, or `.kiro/steering/symkit/`.
 - Do not push staff/instructor/ta packs to a student-visible branch.

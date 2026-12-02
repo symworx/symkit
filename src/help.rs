@@ -20,15 +20,18 @@ EXAMPLES
   symkit show education
   symkit init ~/course --harness education --role instructor --scaffold --docs slos
   symkit install ~/study --harness research --role researcher --docs aims --docs protocol
-  symkit install --root --harness engineering --role engineer
-  symkit uninstall --root
+  symkit install --user --harness engineering --role engineer
+  symkit uninstall --user
   symkit uninstall ~/study
+  symkit export ~/out --to all --harness education --role instructor
 
 WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
          (never replaces existing), .agents/, pack docs/, vendor adapters
          (default: grok), additive .gitignore, .symkit/state.yaml
-ROOT     install --root   same packs into $HOME (.grok .claude .agents .codex .kiro)
-SKIPS    git commit, network, installing into this kit repo
+USER     install --user   agents and skills into $HOME (.grok .claude .agents .codex .kiro)
+EXPORT   symkit export DIR --to bedrock|foundry|all
+         one role, one pack, one harness, or --all (every active role)
+SKIPS    git commit, network, installing or exporting into this kit repo
 
   Full flow:  symkit guide
   Install:    docs/install.md
@@ -67,13 +70,16 @@ PRIMARY FLOW
   symkit show <harness>               # packs, roles, skills, may_spawn, aliases
   symkit init <dir> --harness … --role … [--scaffold]
   symkit install <dir> --harness … --role …
-  symkit install --root --harness … --role …
-  symkit uninstall <dir> | symkit uninstall --root
+  symkit install --user --harness … --role …
+  symkit uninstall <dir> | symkit uninstall --user [--harness H]
 
   init     creates the directory if needed; asks on a TTY for missing
            target / harness / role / scaffold.
   install  requires an existing directory and --harness.
-           --root installs into $HOME (no directory argument).
+           --user installs into $HOME (no directory argument).
+           Several harnesses can be installed. Agents and skills
+           accumulate. Harness rules and the overlay stay on the project.
+           Core rules (data-handling, secrets) are written at home.
            That mode defaults adapters to all and writes ~/.grok,
            ~/.claude, ~/.agents, ~/.codex, and ~/.kiro.
 
@@ -101,17 +107,28 @@ WHAT TO COMMIT IN THE TARGET
                 .kiro/skills/, .kiro/agents/, .kiro/steering/symkit/
   Education:    staff / instructor / ta packs stay off student-facing git.
 
-ONE HARNESS PER TARGET
-  Mixing prints a warning. Extra in-catalog packs: --also <pack>.
+ONE HARNESS PER PROJECT
+  Mixing on a repo prints a warning. Extra in-catalog packs: --also <pack>.
   --pack replaces the role's pack list and does not apply role skills.
   Do not install education --role instructor then --role learner on one tree.
   `teaching` is a deprecated alias for `education`.
+  --user is a home menu: each harness keeps its agents and skills.
+  Reinstalling a harness updates that harness only.
+  uninstall --user --harness H removes one. uninstall --user removes all.
 
 COURSE REPOS
   Usual course path: csymd/symcourse new (it runs this installer;
   --symkit PATH if not on PATH). Do not pass --scaffold on that tree.
   Kit-only folder stubs: init --scaffold.
   --migration-docs: local PDF/DOCX dump dir (migrate-course skill).
+
+EXPORT
+  symkit export DIR --to bedrock|foundry|all --harness H [--role R | --pack P]
+  symkit export DIR --to all --all
+  Reviewable Bedrock AgentCore and Foundry prompt files. No deploy and
+  no chosen model. --all writes one artifact per active role. --to all
+  means both targets. --pack includes core rules and always-on skills,
+  not role skills. See docs/export.md.
 
 MORE
   docs/install.md    user how-to
@@ -133,6 +150,7 @@ mod tests {
             "symkit list",
             "symkit init",
             "symkit guide",
+            "symkit export",
             "Nothing is committed",
         ] {
             assert!(AFTER_HELP.contains(needle), "after_help missing {needle:?}");
@@ -154,6 +172,8 @@ mod tests {
             "symcourse",
             "--symkit",
             "migration-docs",
+            "EXPORT",
+            "docs/export.md",
         ] {
             assert!(g.contains(needle), "guide missing {needle:?}");
         }

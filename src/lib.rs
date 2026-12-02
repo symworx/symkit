@@ -4,6 +4,7 @@
 pub mod adapters;
 pub mod catalog;
 pub mod error;
+pub mod export;
 pub mod fsutil;
 pub mod gitignore;
 pub mod help;

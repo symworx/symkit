@@ -30,6 +30,7 @@ use symkit::{
         Error,
         Result,
     },
+    export,
     help,
     install::{
         self,
@@ -71,14 +72,19 @@ enum Command {
     Init(WorkArgs),
     /// Install packs into an existing repo
     #[command(
-        long_about = "Install a harness into an existing directory. The target must already exist.\nPass --scaffold only if you also want workspace stubs.\nPass --docs <id> to copy a catalogued blank into docs/ or documents/ (no overwrite unless --force).\nPass --root instead of a directory to install into $HOME for every Grok, Claude, Codex, and Kiro session."
+        long_about = "Install a harness into an existing directory. The target must already exist.\nPass --scaffold only if you also want workspace stubs.\nPass --docs <id> to copy a catalogued blank into docs/ or documents/ (no overwrite unless --force).\nPass --user instead of a directory to install into $HOME. Several harnesses can be installed. Agents and skills accumulate. Harness rules stay on the project."
     )]
     Install(WorkArgs),
     /// Remove a symkit install recorded in .symkit/state.yaml
     #[command(
-        long_about = "Remove the harness symkit recorded in .symkit/state.yaml.\nManaged skills, agents, and rules are deleted. Other files stay.\nPass --root to uninstall the home install. Scaffold, docs, and migration-docs are left in place."
+        long_about = "Remove the harness symkit recorded in .symkit/state.yaml.\nManaged skills, agents, and rules are deleted. Other files stay.\nPass --user to uninstall the home install. Add --harness to remove one harness and leave the others.\nScaffold, docs, and migration-docs are left in place."
     )]
     Uninstall(UninstallArgs),
+    /// Write Bedrock and Foundry artifacts (no deploy)
+    #[command(
+        long_about = "Write reviewable artifacts for Amazon Bedrock AgentCore and Microsoft Foundry.\nDoes not deploy, commit, or choose a model.\n\n--to bedrock, --to foundry, or --to all (both targets).\n--harness H exports every role of that harness, one artifact each.\n--harness H --role R exports that role.\n--harness H --pack P exports that pack plus core rules and always-on skills (not role skills). Repeat --pack.\n--all exports every active role, one artifact each. It does not merge agents and does not take --harness, --role, or --pack."
+    )]
+    Export(ExportArgs),
     /// Rewrite vendor adapters only
     Adapt {
         /// Target directory (already installed)
@@ -99,13 +105,43 @@ enum Command {
     Help,
 }
 
+#[derive(Args)]
+struct ExportArgs {
+    /// Destination directory (created if needed)
+    dest: PathBuf,
+    /// Target: bedrock, foundry, or all (repeatable)
+    #[arg(long = "to", value_name = "TARGET", action = clap::ArgAction::Append, required = true)]
+    to: Vec<String>,
+    /// Harness id (`symkit list`)
+    #[arg(long)]
+    harness: Option<String>,
+    /// One role in that harness
+    #[arg(long)]
+    role: Option<String>,
+    /// One pack (repeatable). Does not include role skills
+    #[arg(long = "pack", action = clap::ArgAction::Append)]
+    pack: Vec<String>,
+    /// Every active role, one artifact each
+    #[arg(long)]
+    all: bool,
+    /// Write without prompting
+    #[arg(long = "yes", short = 'y')]
+    yes: bool,
+    /// Print the plan and exit
+    #[arg(long)]
+    dry_run: bool,
+}
+
 #[derive(Args, Default)]
 struct UninstallArgs {
     /// Target directory
     target: Option<PathBuf>,
-    /// Uninstall the home install ($HOME)
-    #[arg(long)]
+    /// Uninstall from $HOME. Add --harness to remove one harness.
+    #[arg(long = "user", alias = "root")]
     root: bool,
+    /// Harness to remove from a user install
+    #[arg(long)]
+    harness: Option<String>,
     /// Remove without prompting
     #[arg(long = "yes", short = 'y')]
     yes: bool,
@@ -118,8 +154,8 @@ struct UninstallArgs {
 struct WorkArgs {
     /// Target directory
     target: Option<PathBuf>,
-    /// Install into $HOME so Grok, Claude, Codex, and Kiro load the harness in every session
-    #[arg(long)]
+    /// Install into $HOME for this user. Agents and skills from several harnesses can be installed.
+    #[arg(long = "user", alias = "root")]
     root: bool,
     /// Harness id (`symkit list`)
     #[arg(long)]
@@ -226,6 +262,18 @@ fn run() -> Result<()> {
         Some(Command::Init(args)) => cmd_init(&kit_root, &catalog, args),
         Some(Command::Install(args)) => cmd_install(&kit_root, &catalog, args),
         Some(Command::Uninstall(args)) => cmd_uninstall(&catalog, args),
+        Some(Command::Export(args)) => export::run(&export::ExportRequest {
+            kit_root,
+            dest: args.dest,
+            catalog,
+            targets: args.to,
+            harness: args.harness,
+            role: args.role,
+            packs: args.pack,
+            all: args.all,
+            yes: args.yes,
+            dry_run: args.dry_run,
+        }),
         Some(Command::Adapt {
             target,
             adapters,
@@ -243,7 +291,7 @@ fn cmd_install(kit_root: &Path, catalog: &Catalog, args: WorkArgs) -> Result<()>
     let (harness, target) = if args.root {
         reject_root_project_flags(&args)?;
         if args.target.is_some() {
-            return Err(Error::Msg("pass either a target directory or --root, not both".into()));
+            return Err(Error::Msg("pass either a target directory or --user, not both".into()));
         }
         let home = user_home()?;
         if !home.is_dir() {
@@ -266,8 +314,11 @@ fn cmd_install(kit_root: &Path, catalog: &Catalog, args: WorkArgs) -> Result<()>
 }
 
 fn cmd_uninstall(catalog: &Catalog, args: UninstallArgs) -> Result<()> {
+    if args.harness.is_some() && !args.root {
+        return Err(Error::Msg("--harness is for uninstall --user".into()));
+    }
     if args.root && args.target.is_some() {
-        return Err(Error::Msg("pass either a target directory or --root, not both".into()));
+        return Err(Error::Msg("pass either a target directory or --user, not both".into()));
     }
     let target = if args.root {
         let home = user_home()?;
@@ -288,13 +339,14 @@ fn cmd_uninstall(catalog: &Catalog, args: UninstallArgs) -> Result<()> {
         yes: args.yes,
         dry_run: args.dry_run,
         root: args.root,
+        harness: args.harness,
     })
 }
 
 fn cmd_init(kit_root: &Path, catalog: &Catalog, mut args: WorkArgs) -> Result<()> {
     if args.root {
         return Err(Error::Msg(
-            "init does not take --root; use symkit install --root".into(),
+            "init does not take --user; use symkit install --user".into(),
         ));
     }
     if args.target.is_none() {
@@ -458,17 +510,17 @@ fn run_work(
 fn reject_root_project_flags(args: &WorkArgs) -> Result<()> {
     if args.scaffold {
         return Err(Error::Msg(
-            "--root does not take --scaffold; that flag is for a project tree".into(),
+            "--user does not take --scaffold; that flag is for a project tree".into(),
         ));
     }
     if !args.docs.is_empty() || args.docs_root.is_some() {
         return Err(Error::Msg(
-            "--root does not take --docs or --docs-root; those flags are for a project tree".into(),
+            "--user does not take --docs or --docs-root; those flags are for a project tree".into(),
         ));
     }
     if args.migration_docs || args.no_migration_docs {
         return Err(Error::Msg(
-            "--root does not take --migration-docs; that flag is for a project tree".into(),
+            "--user does not take --migration-docs; that flag is for a project tree".into(),
         ));
     }
     Ok(())
@@ -487,7 +539,7 @@ fn user_home() -> Result<PathBuf> {
             return Ok(PathBuf::from(path));
         }
     }
-    Err(Error::Msg("--root needs HOME (or USERPROFILE on Windows)".into()))
+    Err(Error::Msg("--user needs HOME (or USERPROFILE on Windows)".into()))
 }
 
 fn warn_relocated_config_homes(home: &Path) {
@@ -504,7 +556,7 @@ fn warn_if_relocated(var: &str, expected: PathBuf) {
         return;
     }
     eprintln!(
-        "warn: {var} is {}; --root still writes {}.",
+        "warn: {var} is {}; --user still writes {}.",
         Path::new(&raw).display(),
         expected.display()
     );

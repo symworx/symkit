@@ -25,11 +25,15 @@ use crate::{
         Result,
     },
     gitignore::remove_agent_gitignore_block,
+    install::{
+        self,
+        ManagedSet,
+        StateRecord,
+    },
     kit::is_kit_root,
 };
 
 const POINTER_BEGIN: &str = "<!-- BEGIN symkit harness (do not edit this block) -->";
-const POINTER_END: &str = "<!-- END symkit harness -->";
 const CLAUDE_ADAPTER_MARK: &str = "Adapter for Claude Code";
 
 pub struct UninstallRequest {
@@ -39,21 +43,8 @@ pub struct UninstallRequest {
     pub dry_run: bool,
     /// Home install. Refuses to delete whole vendor trees when state has no managed list.
     pub root: bool,
-}
-
-struct RecordedInstall {
-    harness: String,
-    role: String,
-    adapters: Vec<String>,
-    /// `None` when this state file predates managed lists.
-    managed: Option<ManagedNames>,
-}
-
-#[derive(Clone, Default)]
-struct ManagedNames {
-    skills: Vec<String>,
-    agents: Vec<String>,
-    rules: Vec<String>,
+    /// When set on a user install, remove this harness and leave the others.
+    pub harness: Option<String>,
 }
 
 pub fn run(req: &UninstallRequest) -> Result<()> {
@@ -68,48 +59,77 @@ pub fn run(req: &UninstallRequest) -> Result<()> {
             state_rel(&req.catalog)
         ))
     })?;
-    let recorded = parse_state(&text);
-    if req.root && recorded.managed.is_none() {
+    let records = install::parse_state_records(&text);
+    if records.is_empty() {
+        return Err(Error::Msg(format!(
+            "no symkit install in {} (empty {})",
+            req.target.display(),
+            state_rel(&req.catalog)
+        )));
+    }
+    let selected = select_records(&req.catalog, &records, req.harness.as_deref())?;
+    if req.root && selected.iter().any(|rec| rec.managed.is_none()) {
         return Err(Error::Msg(
-            "this home install has no managed file list; run install --root once, then uninstall --root".into(),
+            "this home install has no managed file list; run install --user once, then uninstall --user".into(),
         ));
     }
+    let remaining = remaining_records(&req.catalog, &records, &selected);
 
     println!("Uninstall: {}", req.target.display());
     if req.root {
-        println!("Mode:      root (user home)");
+        println!("Mode:      user ($HOME)");
     }
-    if recorded.harness.is_empty() {
+    let names: Vec<&str> = selected.iter().map(|rec| rec.harness.as_str()).collect();
+    if names.is_empty() || names.iter().all(|name| name.is_empty()) {
         println!("Harness:   (not recorded)");
     } else {
-        println!("Harness:   {}", recorded.harness);
+        println!("Harness:   {}", names.join(" "));
     }
-    if !recorded.role.is_empty() {
-        println!("Role:      {}", recorded.role);
+    let roles: Vec<&str> = selected
+        .iter()
+        .map(|rec| rec.role.as_str())
+        .filter(|role| !role.is_empty())
+        .collect();
+    if !roles.is_empty() {
+        println!("Role:      {}", roles.join(" "));
+    }
+    if req.harness.is_some() && !remaining.is_empty() {
+        let kept: Vec<&str> = remaining.iter().map(|rec| rec.harness.as_str()).collect();
+        println!("Keeps:     {}", kept.join(" "));
     }
     println!("Removes symkit-managed skills, agents, rules, harness pointers, and state.");
     println!("Leaves scaffold, docs, and files symkit did not record.");
-    if recorded.managed.is_none() {
+    if selected.iter().any(|rec| rec.managed.is_none()) {
         println!("Note:      state has no managed list; removing the agent trees for the recorded adapters.");
     }
 
     confirm(req)?;
 
     let overlay = req.catalog.canonical.agents_overlay().to_string();
-    if let Some(managed) = &recorded.managed {
-        remove_managed(&req.target, managed)?;
+    if selected.iter().any(|rec| rec.managed.is_none()) {
+        let adapters = union_adapters(&selected);
+        remove_legacy_trees(&req.target, &adapters)?;
     } else {
-        remove_legacy_trees(&req.target, &recorded.adapters)?;
+        let remove = managed_difference(&union_managed(&selected), &union_managed(&remaining));
+        remove_managed(&req.target, &remove)?;
     }
-    remove_overlay_files(&req.target, &overlay)?;
-    strip_pointer_file(&req.target.join(req.catalog.canonical.agents_md()))?;
-    strip_pointer_file(&req.target.join(".claude").join("CLAUDE.md"))?;
-    strip_pointer_file(&req.target.join(".codex").join("AGENTS.md"))?;
-    remove_project_claude_md(&req.target)?;
-    remove_agent_gitignore_block(&req.target)?;
-    if state_path.is_file() {
-        fs::remove_file(&state_path)?;
-        println!("  removed {}", state_rel(&req.catalog));
+    let wipe_install = remaining.is_empty();
+    if req.root {
+        install::clear_home_overlay(&req.target, &overlay)?;
+    }
+    if wipe_install {
+        remove_overlay_files(&req.target, &overlay)?;
+        install::strip_harness_pointer(&req.target.join(req.catalog.canonical.agents_md()))?;
+        install::strip_harness_pointer(&req.target.join(".claude").join("CLAUDE.md"))?;
+        install::strip_harness_pointer(&req.target.join(".codex").join("AGENTS.md"))?;
+        remove_project_claude_md(&req.target)?;
+        remove_agent_gitignore_block(&req.target)?;
+        if state_path.is_file() {
+            fs::remove_file(&state_path)?;
+            println!("  removed {}", state_rel(&req.catalog));
+        }
+    } else {
+        install::write_user_state(&req.target, &req.catalog, &remaining)?;
     }
     let symkit_dir = req.target.join(".symkit");
     if symkit_dir.is_dir() && dir_is_empty(&symkit_dir)? {
@@ -155,53 +175,89 @@ fn state_rel(catalog: &Catalog) -> String {
     }
 }
 
-fn parse_state(text: &str) -> RecordedInstall {
-    let mut harness = String::new();
-    let mut role = String::new();
-    let mut adapters = Vec::new();
-    let mut saw_managed = false;
-    let mut skills = Vec::new();
-    let mut agents = Vec::new();
-    let mut rules = Vec::new();
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("harness:") {
-            harness = rest.trim().to_string();
-        } else if let Some(rest) = line.strip_prefix("role:") {
-            role = rest.trim().to_string();
-        } else if let Some(rest) = line.strip_prefix("adapters:") {
-            adapters = bracket_list(rest);
-        } else if let Some(rest) = line.strip_prefix("managed_skills:") {
-            saw_managed = true;
-            skills = bracket_list(rest);
-        } else if let Some(rest) = line.strip_prefix("managed_agents:") {
-            saw_managed = true;
-            agents = bracket_list(rest);
-        } else if let Some(rest) = line.strip_prefix("managed_rules:") {
-            saw_managed = true;
-            rules = bracket_list(rest);
-        }
+fn select_records(
+    catalog: &Catalog,
+    records: &[StateRecord],
+    harness: Option<&str>,
+) -> Result<Vec<StateRecord>> {
+    let Some(name) = harness else {
+        return Ok(records.to_vec());
+    };
+    let canon = catalog.canonical_harness(name);
+    let selected: Vec<StateRecord> = records
+        .iter()
+        .filter(|rec| catalog.canonical_harness(&rec.harness) == canon)
+        .cloned()
+        .collect();
+    if selected.is_empty() {
+        return Err(Error::Msg(format!("no user install recorded for harness '{name}'")));
     }
-    RecordedInstall {
-        harness,
-        role,
-        adapters,
-        managed: if saw_managed {
-            Some(ManagedNames { skills, agents, rules })
-        } else {
-            None
-        },
-    }
+    Ok(selected)
 }
 
-fn bracket_list(rest: &str) -> Vec<String> {
-    let rest = rest.trim().trim_start_matches('[').trim_end_matches(']');
-    rest.split_whitespace()
-        .map(str::to_string)
-        .filter(|name| !name.is_empty())
+fn remaining_records(catalog: &Catalog, records: &[StateRecord], selected: &[StateRecord]) -> Vec<StateRecord> {
+    records
+        .iter()
+        .filter(|rec| {
+            !selected
+                .iter()
+                .any(|chosen| catalog.canonical_harness(&chosen.harness) == catalog.canonical_harness(&rec.harness))
+        })
+        .cloned()
         .collect()
 }
 
-fn remove_managed(target: &Path, managed: &ManagedNames) -> Result<()> {
+fn union_adapters(records: &[StateRecord]) -> Vec<String> {
+    let mut out = Vec::new();
+    for rec in records {
+        for name in &rec.adapters {
+            if !out.iter().any(|existing| existing == name) {
+                out.push(name.clone());
+            }
+        }
+    }
+    out
+}
+
+fn union_managed(records: &[StateRecord]) -> ManagedSet {
+    let mut out = ManagedSet::default();
+    for rec in records {
+        let Some(managed) = &rec.managed else {
+            continue;
+        };
+        out.skills.extend(managed.skills.clone());
+        out.agents.extend(managed.agents.clone());
+        out.rules.extend(managed.rules.clone());
+    }
+    out.skills.sort();
+    out.skills.dedup();
+    out.agents.sort();
+    out.agents.dedup();
+    out.rules.sort();
+    out.rules.dedup();
+    out
+}
+
+fn managed_difference(remove: &ManagedSet, keep: &ManagedSet) -> ManagedSet {
+    ManagedSet {
+        skills: subtract(&remove.skills, &keep.skills),
+        agents: subtract(&remove.agents, &keep.agents),
+        rules: subtract(&remove.rules, &keep.rules),
+    }
+}
+
+fn subtract(names: &[String], keep: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = names
+        .iter()
+        .filter(|name| !keep.iter().any(|kept| kept == *name))
+        .cloned()
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn remove_managed(target: &Path, managed: &ManagedSet) -> Result<()> {
     for name in &managed.skills {
         remove_named(target, "skills", name)?;
     }
@@ -275,33 +331,6 @@ fn remove_overlay_files(target: &Path, overlay: &str) -> Result<()> {
     Ok(())
 }
 
-fn strip_pointer_file(path: &Path) -> Result<()> {
-    if !path.is_file() {
-        return Ok(());
-    }
-    let text = fs::read_to_string(path)?;
-    let Some(stripped) = strip_block(&text, POINTER_BEGIN, POINTER_END) else {
-        return Ok(());
-    };
-    let trimmed = stripped.trim();
-    let heading = path
-        .file_name()
-        .map(|name| format!("# {}", name.to_string_lossy()))
-        .unwrap_or_default();
-    if trimmed.is_empty() || trimmed == heading {
-        fs::remove_file(path)?;
-        println!("  removed {}", path.display());
-    } else {
-        let mut out = stripped;
-        if !out.ends_with('\n') {
-            out.push('\n');
-        }
-        fs::write(path, out)?;
-        println!("  stripped harness pointer {}", path.display());
-    }
-    Ok(())
-}
-
 fn remove_project_claude_md(target: &Path) -> Result<()> {
     let path = target.join("CLAUDE.md");
     if !path.is_file() {
@@ -318,20 +347,6 @@ fn remove_project_claude_md(target: &Path) -> Result<()> {
     Ok(())
 }
 
-fn strip_block(text: &str, begin: &str, end: &str) -> Option<String> {
-    let start = text.find(begin)?;
-    let after = start + begin.len();
-    let end_at = text[after..].find(end)? + after + end.len();
-    let mut out = String::new();
-    out.push_str(text[..start].trim_end_matches('\n'));
-    let rest = text[end_at..].trim_start_matches('\n');
-    if !out.is_empty() && !rest.is_empty() {
-        out.push_str("\n\n");
-    }
-    out.push_str(rest);
-    Some(out)
-}
-
 fn dir_is_empty(path: &Path) -> Result<bool> {
     Ok(fs::read_dir(path)?.next().is_none())
 }
@@ -341,18 +356,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strip_pointer_keeps_repo_text() {
-        let text = "repo-specific keep\n\n<!-- BEGIN symkit harness (do not edit this block) -->\nRead it.\n<!-- END symkit harness -->\n";
-        let out = strip_block(text, POINTER_BEGIN, POINTER_END).unwrap();
-        assert_eq!(out.trim(), "repo-specific keep");
-    }
-
-    #[test]
     fn parse_state_without_managed_list() {
         let text = "harness: education\nrole: instructor\nadapters: [grok]\n";
-        let recorded = parse_state(text);
-        assert!(recorded.managed.is_none());
-        assert_eq!(recorded.adapters, vec!["grok".to_string()]);
+        let recorded = install::parse_state_records(text);
+        assert_eq!(recorded.len(), 1);
+        assert!(recorded[0].managed.is_none());
+        assert_eq!(recorded[0].adapters, vec!["grok".to_string()]);
     }
 
     #[test]
@@ -392,6 +401,7 @@ mod tests {
             yes: true,
             dry_run: false,
             root: true,
+            harness: None,
         })
         .unwrap();
 

@@ -19,7 +19,7 @@ symkit is a **content + installer** kit, not an application server.
   `.agents/{rules,skills,agents}`, `docs/`)
 - **Engine:** Rust crate (`src/`) + `catalog.yaml`
 - **Front door:** `cli/symkit` shim → `target/debug/symkit`
-  (`list`, `show`, `init`, `install`, `adapt`)
+  (`list`, `show`, `init`, `install`, `adapt`, `export`)
 - **Adapters:** optional mirrors of `.agents/` into `.grok/`, `.claude/`,
   `.codex/`, and `.kiro/` (default: grok; `all` includes kiro)
 
@@ -36,6 +36,7 @@ Containerfile, org overlays) belong in `csymd/symcourse`, not new
   course IDs in `src/`.
 - Preview before write. Never commit or push from the installer.
 - Refuse `init` / `install` when the target *is* this repo.
+- Refuse `export` when the destination is this repo or a path inside it.
 - Privilege is **pack-based**: TA installs prune instructor-only skills;
   learner installs must not drop staff trees onto disk.
 - Pack `AGENTS.md` in a target is `AGENTS-SYMKIT.md` (last pack wins). A
@@ -53,8 +54,11 @@ Containerfile, org overlays) belong in `csymd/symcourse`, not new
 - Avoid over-engineering: no plugin marketplace, no npm/pip publish, no
   web UI in v1.
 - Keep package `AGENTS.md` short. Long procedures belong in `SKILL.md`.
-- One harness per target (warn if a second is installed). Do not invent
-  multi-harness merge semantics.
+- One harness per project target (warn if a second is installed). A
+  `--user` home install can hold several harnesses: agents and skills
+  accumulate, and a reinstall updates that harness only. Harness rules
+  and the overlay stay on the project. Do not merge two harnesses into
+  one agent or one `AGENTS-SYMKIT.md`.
 - Copyright headers: engine (`src/`, CLI) and pack-owned installed content
   (`AGENTS-SYMKIT.md` from package `AGENTS.md`, `.agents/`, pack `docs/`,
   `core/rules/`, `core/library/skills/`). Not on workspace stubs, the
@@ -98,6 +102,7 @@ Requires rustup with **stable** (build/clippy/test) and **nightly**
 | [`catalog.yaml`](catalog.yaml) | Harnesses, packs, roles, prune, adapters, `--docs` templates |
 | [`src/catalog.rs`](src/catalog.rs) | Load + resolve |
 | [`src/install.rs`](src/install.rs) | Scaffold, merge, prune, state |
+| [`src/export.rs`](src/export.rs) | Bedrock AgentCore and Foundry artifacts |
 | [`src/adapters.rs`](src/adapters.rs) | Vendor mirrors |
 | [`src/main.rs`](src/main.rs) | clap CLI |
 | [`cli/symkit`](cli/symkit) | Shim that builds/execs the debug binary |

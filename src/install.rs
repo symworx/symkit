@@ -63,7 +63,8 @@ pub fn preview(req: &InstallRequest, docs_root: &str, root_notes: &[String]) {
     println!("Kit:      {}", req.kit_root.display());
     println!("Target:   {}", req.target.display());
     if req.root {
-        println!("Mode:     root (user home)");
+        println!("Mode:     user ($HOME)");
+        println!("Rules:    core only; harness rules stay on the project");
         for note in root_notes {
             println!("Note:     {note}");
         }
@@ -113,10 +114,14 @@ pub fn preview(req: &InstallRequest, docs_root: &str, root_notes: &[String]) {
     } else {
         println!("Scaffold: {scaf} ({})", req.resolved.workspace);
     }
-    println!(
-        "AGENTS.md: append pointer (never replace); {} last pack that ships one wins",
-        req.catalog.canonical.agents_overlay()
-    );
+    if req.root {
+        println!("Overlay:  none at $HOME");
+    } else {
+        println!(
+            "AGENTS.md: append pointer (never replace); {} last pack that ships one wins",
+            req.catalog.canonical.agents_overlay()
+        );
+    }
     if !req.resolved.private.is_empty() {
         println!(
             "Private:  {}  (do not commit to student-facing trees)",
@@ -172,7 +177,26 @@ pub fn run(req: &InstallRequest) -> Result<()> {
     req.catalog.check_skill_aliases(&req.kit_root)?;
     req.catalog.check_harness_aliases(&req.kit_root)?;
 
-    if let Some(existing) = read_existing_harness(&req.target, &req.catalog) {
+    let mut records = load_state_records(&req.target, &req.catalog);
+    let canon = req.catalog.canonical_harness(&req.resolved.harness).to_string();
+    if req.root {
+        let others: Vec<&str> = records
+            .iter()
+            .filter(|rec| req.catalog.canonical_harness(&rec.harness) != canon)
+            .map(|rec| rec.harness.as_str())
+            .collect();
+        if !others.is_empty() {
+            let updating = records
+                .iter()
+                .any(|rec| req.catalog.canonical_harness(&rec.harness) == canon);
+            let verb = if updating { "updating" } else { "adding" };
+            eprintln!(
+                "note: {verb} '{}'; also installed: {}.",
+                req.resolved.harness,
+                others.join(" ")
+            );
+        }
+    } else if let Some(existing) = read_existing_harness(&req.target, &req.catalog) {
         if existing != req.resolved.harness {
             eprintln!(
                 "warn: target already has harness '{existing}'; installing '{}'.",
@@ -197,7 +221,7 @@ pub fn run(req: &InstallRequest) -> Result<()> {
     };
     let planned = planned_managed_set(req)?;
     let previous = if req.root {
-        read_managed_set(&req.target, &req.catalog)
+        union_managed(&records)
     } else {
         ManagedSet::default()
     };
@@ -217,12 +241,9 @@ pub fn run(req: &InstallRequest) -> Result<()> {
 
     if req.prune {
         if req.root {
-            let prune = PruneSpec {
-                skills: names_to_prune(&previous.skills, &planned.skills),
-                agents: names_to_prune(&previous.agents, &planned.agents),
-                rules: names_to_prune(&previous.rules, &planned.rules),
-            };
+            let prune = user_prune_spec(&req.catalog, &records, &canon, &planned);
             prune_for_resolve(&req.target, &prune)?;
+            retain_rules(&mut records, &planned.rules);
         } else {
             let mut prune = req.resolved.prune.clone();
             prune.skills = derived_skill_prune(
@@ -254,9 +275,8 @@ pub fn run(req: &InstallRequest) -> Result<()> {
     install_library_skills(req)?;
 
     let mut wrote_overlay = false;
-    let mut last_overlay: Option<PathBuf> = None;
     for pkg in &req.resolved.packages {
-        if let Some(overlay_src) = install_package(
+        if install_package(
             &req.kit_root,
             &req.target,
             &req.catalog,
@@ -264,8 +284,9 @@ pub fn run(req: &InstallRequest) -> Result<()> {
             pkg,
             req.force,
             req.root,
-        )? {
-            last_overlay = Some(overlay_src);
+        )?
+        .is_some()
+        {
             wrote_overlay = true;
         }
     }
@@ -286,10 +307,8 @@ pub fn run(req: &InstallRequest) -> Result<()> {
     write_selected_adapters(&req.target, &req.adapters, req.root)?;
 
     if req.root {
-        if let Some(src) = &last_overlay {
-            println!();
-            place_root_overlay(req, src)?;
-        }
+        println!();
+        clear_home_overlay(&req.target, req.catalog.canonical.agents_overlay())?;
     }
 
     if !req.root {
@@ -305,7 +324,13 @@ pub fn run(req: &InstallRequest) -> Result<()> {
     }
 
     println!();
-    write_install_state(&req.target, &req.catalog, &req.resolved, &req.adapters, Some(&planned))?;
+    if req.root {
+        let record = StateRecord::from_resolve(&req.resolved, &req.adapters, &planned);
+        upsert_record(&mut records, &req.catalog, record);
+        write_user_state(&req.target, &req.catalog, &records)?;
+    } else {
+        write_install_state(&req.target, &req.catalog, &req.resolved, &req.adapters, Some(&planned))?;
+    }
 
     if !req.resolved.private.is_empty() {
         println!();
@@ -388,22 +413,20 @@ fn install_package(
         println!("  note: '{name}' is staff-local — do not commit to student-facing trees");
     }
     let agents_md = src.join("AGENTS.md");
-    let overlay_src = if agents_md.is_file() {
-        if root {
-            println!("  harness overlay ← {}", agents_md.display());
-        } else {
-            let overlay = catalog.canonical.agents_overlay();
-            fs::copy(&agents_md, target.join(overlay))?;
-            println!("  {overlay} ← {}", agents_md.display());
-        }
+    let overlay_src = if agents_md.is_file() && !root {
+        let overlay = catalog.canonical.agents_overlay();
+        fs::copy(&agents_md, target.join(overlay))?;
+        println!("  {overlay} ← {}", agents_md.display());
         Some(agents_md)
     } else {
         None
     };
-    merge_tree(
-        &src.join(".agents").join("rules"),
-        &target.join(".agents").join("rules"),
-    )?;
+    if !root {
+        merge_tree(
+            &src.join(".agents").join("rules"),
+            &target.join(".agents").join("rules"),
+        )?;
+    }
     merge_tree(
         &src.join(".agents").join("skills"),
         &target.join(".agents").join("skills"),
@@ -554,6 +577,272 @@ fn prune_named(target: &Path, kind: &str, name: &str, header_done: bool) -> Resu
         }
     }
     Ok(hit)
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct StateRecord {
+    pub harness: String,
+    pub role: String,
+    pub packages: Vec<String>,
+    pub skills: Vec<String>,
+    pub adapters: Vec<String>,
+    pub managed: Option<ManagedSet>,
+}
+
+impl StateRecord {
+    fn from_resolve(resolved: &Resolve, adapters: &[String], managed: &ManagedSet) -> Self {
+        Self {
+            harness: resolved.harness.clone(),
+            role: resolved.role.clone(),
+            packages: resolved.packages.clone(),
+            skills: resolved.skills.clone(),
+            adapters: adapters.to_vec(),
+            managed: Some(managed.clone()),
+        }
+    }
+}
+
+fn load_state_records(target: &Path, catalog: &Catalog) -> Vec<StateRecord> {
+    let Ok(text) = fs::read_to_string(target.join(state_rel(catalog))) else {
+        return Vec::new();
+    };
+    parse_state_records(&text)
+}
+
+pub(crate) fn parse_state_records(text: &str) -> Vec<StateRecord> {
+    if text.lines().any(|line| line.trim() == "installs:") {
+        return parse_install_list(text);
+    }
+    let one = parse_legacy_record(text);
+    if one.harness.is_empty() && one.role.is_empty() && one.adapters.is_empty() && one.managed.is_none() {
+        return Vec::new();
+    }
+    vec![one]
+}
+
+fn parse_legacy_record(text: &str) -> StateRecord {
+    let mut record = StateRecord {
+        harness: field_value(text, "harness"),
+        role: field_value(text, "role"),
+        packages: first_bracket(text, "packages:"),
+        skills: first_bracket(text, "skills:"),
+        adapters: first_bracket(text, "adapters:"),
+        managed: None,
+    };
+    let skills = first_bracket_opt(text, "managed_skills:");
+    let agents = first_bracket_opt(text, "managed_agents:");
+    let rules = first_bracket_opt(text, "managed_rules:");
+    if skills.is_some() || agents.is_some() || rules.is_some() {
+        record.managed = Some(ManagedSet {
+            skills: skills.unwrap_or_default(),
+            agents: agents.unwrap_or_default(),
+            rules: rules.unwrap_or_default(),
+        });
+    }
+    record
+}
+
+fn parse_install_list(text: &str) -> Vec<StateRecord> {
+    let mut records = Vec::new();
+    let mut current: Option<StateRecord> = None;
+    let mut saw_managed = false;
+    let mut skills = Vec::new();
+    let mut agents = Vec::new();
+    let mut rules = Vec::new();
+    let finish = |rec: &mut StateRecord, saw: bool, skills: Vec<String>, agents: Vec<String>, rules: Vec<String>| {
+        if saw {
+            rec.managed = Some(ManagedSet { skills, agents, rules });
+        }
+    };
+    for line in text.lines() {
+        let Some((key, rest)) = split_field(line) else {
+            continue;
+        };
+        if key == "installs" {
+            continue;
+        }
+        if key == "harness" {
+            if let Some(mut rec) = current.take() {
+                finish(&mut rec, saw_managed, skills.clone(), agents.clone(), rules.clone());
+                records.push(rec);
+            }
+            saw_managed = false;
+            skills.clear();
+            agents.clear();
+            rules.clear();
+            current = Some(StateRecord {
+                harness: rest.to_string(),
+                ..StateRecord::default()
+            });
+            continue;
+        }
+        let Some(rec) = current.as_mut() else {
+            continue;
+        };
+        match key {
+            "role" => rec.role = rest.to_string(),
+            "packages" => rec.packages = bracket_names(rest),
+            "skills" => rec.skills = bracket_names(rest),
+            "adapters" => rec.adapters = bracket_names(rest),
+            "managed_skills" => {
+                saw_managed = true;
+                skills = bracket_names(rest);
+            }
+            "managed_agents" => {
+                saw_managed = true;
+                agents = bracket_names(rest);
+            }
+            "managed_rules" => {
+                saw_managed = true;
+                rules = bracket_names(rest);
+            }
+            _ => {}
+        }
+    }
+    if let Some(mut rec) = current.take() {
+        finish(&mut rec, saw_managed, skills, agents, rules);
+        records.push(rec);
+    }
+    records
+}
+
+fn split_field(line: &str) -> Option<(&str, &str)> {
+    let trimmed = line.trim().trim_start_matches('-').trim();
+    let (key, rest) = trimmed.split_once(':')?;
+    let key = key.trim();
+    if key.is_empty() || key.contains(' ') {
+        return None;
+    }
+    Some((key, rest.trim()))
+}
+
+fn field_value(text: &str, key: &str) -> String {
+    let prefix = format!("{key}:");
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix(&prefix) {
+            return rest.trim().to_string();
+        }
+    }
+    String::new()
+}
+
+fn first_bracket(text: &str, key: &str) -> Vec<String> {
+    first_bracket_opt(text, key).unwrap_or_default()
+}
+
+fn first_bracket_opt(text: &str, key: &str) -> Option<Vec<String>> {
+    for line in text.lines() {
+        let Some(rest) = line.strip_prefix(key) else {
+            continue;
+        };
+        return Some(bracket_names(rest));
+    }
+    None
+}
+
+fn bracket_names(rest: &str) -> Vec<String> {
+    let rest = rest.trim().trim_start_matches('[').trim_end_matches(']');
+    rest.split_whitespace()
+        .map(str::to_string)
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+fn format_user_state(records: &[StateRecord]) -> String {
+    let mut body = String::from("installs:\n");
+    for rec in records {
+        body.push_str(&format!("- harness: {}\n", rec.harness));
+        body.push_str(&format!("  role: {}\n", rec.role));
+        body.push_str(&format!("  packages: [{}]\n", rec.packages.join(" ")));
+        body.push_str(&format!("  skills: [{}]\n", rec.skills.join(" ")));
+        body.push_str(&format!("  adapters: [{}]\n", rec.adapters.join(" ")));
+        if let Some(managed) = &rec.managed {
+            body.push_str(&format!("  managed_skills: [{}]\n", managed.skills.join(" ")));
+            body.push_str(&format!("  managed_agents: [{}]\n", managed.agents.join(" ")));
+            body.push_str(&format!("  managed_rules: [{}]\n", managed.rules.join(" ")));
+        }
+    }
+    body
+}
+
+pub(crate) fn write_user_state(target: &Path, catalog: &Catalog, records: &[StateRecord]) -> Result<()> {
+    let rel = state_rel(catalog);
+    let path = target.join(&rel);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&path, format_user_state(records))?;
+    println!("  state → {rel}");
+    Ok(())
+}
+
+fn upsert_record(records: &mut Vec<StateRecord>, catalog: &Catalog, record: StateRecord) {
+    let canon = catalog.canonical_harness(&record.harness).to_string();
+    records.retain(|rec| catalog.canonical_harness(&rec.harness) != canon);
+    records.push(record);
+    records.sort_by(|a, b| a.harness.cmp(&b.harness));
+}
+
+fn retain_rules(records: &mut [StateRecord], keep: &[String]) {
+    for rec in records {
+        if let Some(managed) = &mut rec.managed {
+            managed.rules.retain(|rule| keep.iter().any(|name| name == rule));
+        }
+    }
+}
+
+fn user_prune_spec(catalog: &Catalog, records: &[StateRecord], canon: &str, planned: &ManagedSet) -> PruneSpec {
+    let mut skills_prev = Vec::new();
+    let mut agents_prev = Vec::new();
+    let mut other_skills = Vec::new();
+    let mut other_agents = Vec::new();
+    let mut rules = Vec::new();
+    for rec in records {
+        let Some(managed) = &rec.managed else {
+            continue;
+        };
+        if catalog.canonical_harness(&rec.harness) == canon {
+            skills_prev.extend(managed.skills.clone());
+            agents_prev.extend(managed.agents.clone());
+        } else {
+            other_skills.extend(managed.skills.clone());
+            other_agents.extend(managed.agents.clone());
+        }
+        for rule in &managed.rules {
+            if !planned.rules.iter().any(|keep| keep == rule) {
+                rules.push(rule.clone());
+            }
+        }
+    }
+    sort_dedup(&mut rules);
+    PruneSpec {
+        skills: names_to_prune(&skills_prev, &joined(&planned.skills, &other_skills)),
+        agents: names_to_prune(&agents_prev, &joined(&planned.agents, &other_agents)),
+        rules,
+    }
+}
+
+fn joined(left: &[String], right: &[String]) -> Vec<String> {
+    let mut out = left.to_vec();
+    out.extend(right.iter().cloned());
+    sort_dedup(&mut out);
+    out
+}
+
+fn union_managed(records: &[StateRecord]) -> ManagedSet {
+    let mut out = ManagedSet::default();
+    for rec in records {
+        let Some(managed) = &rec.managed else {
+            continue;
+        };
+        out.skills.extend(managed.skills.clone());
+        out.agents.extend(managed.agents.clone());
+        out.rules.extend(managed.rules.clone());
+    }
+    sort_dedup(&mut out.skills);
+    sort_dedup(&mut out.agents);
+    sort_dedup(&mut out.rules);
+    out
 }
 
 fn write_install_state(
@@ -721,11 +1010,11 @@ pub fn adapt_only(target: &Path, adapters: &[String]) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug, Clone, Default)]
-struct ManagedSet {
-    skills: Vec<String>,
-    agents: Vec<String>,
-    rules: Vec<String>,
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ManagedSet {
+    pub skills: Vec<String>,
+    pub agents: Vec<String>,
+    pub rules: Vec<String>,
 }
 
 fn names_to_prune(previous: &[String], planned: &[String]) -> Vec<String> {
@@ -751,7 +1040,9 @@ fn planned_managed_set(req: &InstallRequest) -> Result<ManagedSet> {
         let src = req.kit_root.join(&rel).join(".agents");
         collect_dir_names(&src.join("skills"), &mut skills);
         collect_md_stems(&src.join("agents"), &mut agents);
-        collect_md_stems(&src.join("rules"), &mut rules);
+        if !req.root {
+            collect_md_stems(&src.join("rules"), &mut rules);
+        }
     }
     sort_dedup(&mut skills);
     sort_dedup(&mut agents);
@@ -790,30 +1081,6 @@ fn collect_md_stems(dir: &Path, out: &mut Vec<String>) {
         }
         out.push(stem.to_string());
     }
-}
-
-fn read_managed_set(target: &Path, catalog: &Catalog) -> ManagedSet {
-    let text = fs::read_to_string(target.join(state_rel(catalog))).unwrap_or_default();
-    ManagedSet {
-        skills: parse_bracket_list(&text, "managed_skills:"),
-        agents: parse_bracket_list(&text, "managed_agents:"),
-        rules: parse_bracket_list(&text, "managed_rules:"),
-    }
-}
-
-fn parse_bracket_list(text: &str, key: &str) -> Vec<String> {
-    for line in text.lines() {
-        let Some(rest) = line.strip_prefix(key) else {
-            continue;
-        };
-        let rest = rest.trim().trim_start_matches('[').trim_end_matches(']');
-        return rest
-            .split_whitespace()
-            .map(str::to_string)
-            .filter(|name| !name.is_empty())
-            .collect();
-    }
-    Vec::new()
 }
 
 fn unmanaged_collisions(req: &InstallRequest, planned: &ManagedSet, previous: &ManagedSet) -> Vec<String> {
@@ -878,38 +1145,66 @@ fn vendor_roots<'a>(kind: &str, adapters: &'a [String]) -> Vec<&'a str> {
     roots
 }
 
-fn place_root_overlay(req: &InstallRequest, src: &Path) -> Result<()> {
-    let name = req.catalog.canonical.agents_overlay();
-    if req.adapters.iter().any(|adapter| adapter == "grok") {
-        let dest = req.target.join(".grok").join("rules").join(name);
-        copy_file(src, &dest)?;
-        println!("  .grok/rules/{name} ← harness overlay");
+/// Drop a home harness overlay and the Claude/Codex pointers that import it.
+pub(crate) fn clear_home_overlay(target: &Path, overlay: &str) -> Result<()> {
+    let rels = [
+        format!(".grok/rules/{overlay}"),
+        format!(".claude/{overlay}"),
+        format!(".codex/{overlay}"),
+        format!(".kiro/steering/{overlay}"),
+        format!(".kiro/steering/symkit/{overlay}"),
+    ];
+    for rel in rels {
+        let path = target.join(&rel);
+        if path.is_file() {
+            fs::remove_file(&path)?;
+            println!("  removed {rel}");
+        }
     }
-    if req.adapters.iter().any(|adapter| adapter == "claude") {
-        let dest = req.target.join(".claude").join(name);
-        copy_file(src, &dest)?;
-        println!("  .claude/{name} ← harness overlay");
-    }
-    if req.adapters.iter().any(|adapter| adapter == "codex") {
-        let dest = req.target.join(".codex").join(name);
-        copy_file(src, &dest)?;
-        println!("  .codex/{name} ← harness overlay");
-    }
-    if req.adapters.iter().any(|adapter| adapter == "kiro") {
-        let dest = req.target.join(".kiro").join("steering").join(name);
-        copy_file(src, &dest)?;
-        println!("  .kiro/steering/{name} ← harness overlay");
-    }
-    crate::adapters::write_root_instruction_pointers(&req.target, &req.adapters, name)?;
+    strip_harness_pointer(&target.join(".claude").join("CLAUDE.md"))?;
+    strip_harness_pointer(&target.join(".codex").join("AGENTS.md"))?;
     Ok(())
 }
 
-fn copy_file(src: &Path, dest: &Path) -> Result<()> {
-    if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent)?;
+pub(crate) fn strip_harness_pointer(path: &Path) -> Result<()> {
+    if !path.is_file() {
+        return Ok(());
     }
-    fs::copy(src, dest)?;
+    let text = fs::read_to_string(path)?;
+    let Some(stripped) = strip_block(&text, AGENTS_POINTER_BEGIN, AGENTS_POINTER_END) else {
+        return Ok(());
+    };
+    let trimmed = stripped.trim();
+    let heading = path
+        .file_name()
+        .map(|name| format!("# {}", name.to_string_lossy()))
+        .unwrap_or_default();
+    if trimmed.is_empty() || trimmed == heading {
+        fs::remove_file(path)?;
+        println!("  removed {}", path.display());
+    } else {
+        let mut out = stripped;
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+        fs::write(path, out)?;
+        println!("  stripped harness pointer {}", path.display());
+    }
     Ok(())
+}
+
+fn strip_block(text: &str, begin: &str, end: &str) -> Option<String> {
+    let start = text.find(begin)?;
+    let after = start + begin.len();
+    let end_at = text[after..].find(end)? + after + end.len();
+    let mut out = String::new();
+    out.push_str(text[..start].trim_end_matches('\n'));
+    let rest = text[end_at..].trim_start_matches('\n');
+    if !out.is_empty() && !rest.is_empty() {
+        out.push_str("\n\n");
+    }
+    out.push_str(rest);
+    Some(out)
 }
 
 #[cfg(test)]
@@ -998,11 +1293,59 @@ mod tests {
     #[test]
     fn parse_managed_list_reads_brackets() {
         let text = "harness: engineering\nmanaged_skills: [old-skill write-tests]\n";
+        let records = parse_state_records(text);
         assert_eq!(
-            parse_bracket_list(text, "managed_skills:"),
+            records[0].managed.as_ref().unwrap().skills,
             vec!["old-skill".to_string(), "write-tests".to_string()]
         );
-        assert!(parse_bracket_list(text, "managed_agents:").is_empty());
+        assert!(records[0].managed.as_ref().unwrap().agents.is_empty());
+    }
+
+    #[test]
+    fn user_install_drops_harness_rules_from_an_older_state() {
+        let kit = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let catalog = Catalog::load(kit.join("catalog.yaml")).unwrap();
+        let dir = tempdir().unwrap();
+        fs::create_dir_all(dir.path().join(".symkit")).unwrap();
+        fs::write(
+            dir.path().join(".symkit/state.yaml"),
+            "harness: engineering\nrole: engineer\nadapters: [grok]\nmanaged_skills: [write-tests]\nmanaged_agents: [engineer]\nmanaged_rules: [secrets match-repo]\n",
+        )
+        .unwrap();
+        fs::create_dir_all(dir.path().join(".grok/agents")).unwrap();
+        fs::write(dir.path().join(".grok/agents/engineer.md"), "engineer\n").unwrap();
+        fs::create_dir_all(dir.path().join(".agents/agents")).unwrap();
+        fs::write(dir.path().join(".agents/agents/engineer.md"), "engineer\n").unwrap();
+        fs::create_dir_all(dir.path().join(".grok/rules")).unwrap();
+        fs::write(dir.path().join(".grok/rules/match-repo.md"), "rule\n").unwrap();
+        fs::create_dir_all(dir.path().join(".agents/rules")).unwrap();
+        fs::write(dir.path().join(".agents/rules/match-repo.md"), "rule\n").unwrap();
+        fs::write(dir.path().join(".grok/rules/AGENTS-SYMKIT.md"), "overlay\n").unwrap();
+
+        let req = InstallRequest {
+            kit_root: kit,
+            target: dir.path().to_path_buf(),
+            catalog: catalog.clone(),
+            resolved: catalog.resolve("research", Some("researcher"), &[]).unwrap(),
+            adapters: vec!["grok".into()],
+            scaffold: false,
+            force: false,
+            prune: true,
+            yes: true,
+            dry_run: false,
+            docs: Vec::new(),
+            docs_root: None,
+            migration_docs: false,
+            root: true,
+        };
+        run(&req).unwrap();
+
+        assert!(dir.path().join(".grok/agents/engineer.md").is_file());
+        assert!(dir.path().join(".grok/agents/researcher.md").is_file());
+        assert!(!dir.path().join(".grok/rules/match-repo.md").exists());
+        assert!(!dir.path().join(".agents/rules/match-repo.md").exists());
+        assert!(!dir.path().join(".grok/rules/AGENTS-SYMKIT.md").exists());
+        assert!(!dir.path().join(".agents/rules/aims-as-truth.md").exists());
     }
 
     #[test]
@@ -1057,5 +1400,68 @@ mod tests {
         assert!(!dir.path().join(".kiro/steering/symkit/old-rule.md").exists());
         assert!(!dir.path().join(".kiro/agents/engineer.md").exists());
         assert!(dir.path().join(".kiro/agents/mine.md").is_file());
+    }
+
+    #[test]
+    fn state_list_round_trip_and_legacy_record() {
+        let legacy = "harness: engineering\nrole: engineer\npackages: [shared engineer]\nskills: [write-tests]\nadapters: [grok]\nmanaged_skills: [write-tests old-skill]\nmanaged_agents: [engineer]\nmanaged_rules: [secrets match-repo]\n";
+        let parsed = parse_state_records(legacy);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].harness, "engineering");
+        assert_eq!(parsed[0].managed.as_ref().unwrap().agents, vec!["engineer".to_string()]);
+
+        let text = format_user_state(&parsed);
+        let again = parse_state_records(&text);
+        assert_eq!(again.len(), 1);
+        assert_eq!(again[0].packages, vec!["shared".to_string(), "engineer".to_string()]);
+        assert_eq!(
+            again[0].managed.as_ref().unwrap().rules,
+            vec!["secrets".to_string(), "match-repo".to_string()]
+        );
+        assert!(text.starts_with("installs:\n"));
+    }
+
+    #[test]
+    fn user_install_keeps_other_harness_agents_and_skips_harness_rules() {
+        let kit = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let catalog = Catalog::load(kit.join("catalog.yaml")).unwrap();
+        let dir = tempdir().unwrap();
+        let request = |harness: &str, role: &str| InstallRequest {
+            kit_root: kit.clone(),
+            target: dir.path().to_path_buf(),
+            catalog: catalog.clone(),
+            resolved: catalog.resolve(harness, Some(role), &[]).unwrap(),
+            adapters: vec!["grok".into()],
+            scaffold: false,
+            force: false,
+            prune: true,
+            yes: true,
+            dry_run: false,
+            docs: Vec::new(),
+            docs_root: None,
+            migration_docs: false,
+            root: true,
+        };
+
+        run(&request("engineering", "engineer")).unwrap();
+        run(&request("research", "researcher")).unwrap();
+
+        assert!(dir.path().join(".grok/agents/engineer.md").is_file());
+        assert!(dir.path().join(".grok/agents/researcher.md").is_file());
+        assert!(dir.path().join(".grok/agents/reviewer.md").is_file());
+        assert!(dir.path().join(".agents/rules/secrets.md").is_file());
+        assert!(dir.path().join(".agents/rules/data-handling.md").is_file());
+        assert!(!dir.path().join(".agents/rules/match-repo.md").exists());
+        assert!(!dir.path().join(".agents/rules/aims-as-truth.md").exists());
+        assert!(!dir.path().join(".grok/rules/AGENTS-SYMKIT.md").exists());
+        let state = fs::read_to_string(dir.path().join(".symkit/state.yaml")).unwrap();
+        assert!(state.contains("- harness: engineering"));
+        assert!(state.contains("- harness: research"));
+
+        run(&request("engineering", "materials")).unwrap();
+        assert!(!dir.path().join(".grok/agents/engineer.md").exists());
+        assert!(dir.path().join(".grok/agents/researcher.md").is_file());
+        assert!(!dir.path().join(".grok/skills/write-tests").exists());
+        assert!(dir.path().join(".grok/skills/write-manuscript/SKILL.md").is_file());
     }
 }
