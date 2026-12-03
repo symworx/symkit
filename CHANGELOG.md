@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Added
+
+## [0.5.0] - 2026-12-03
+
+### Changed
+
 - Export names drop a repeated `{harness}-` prefix (`performance_coach`,
   `creative_director`, `product_manager`). `--harness` and `--all` write one
   artifact when role ids install the same packages, skills, may_spawn list,
