@@ -24,6 +24,8 @@ EXAMPLES
   symkit uninstall --user
   symkit uninstall ~/study
   symkit export ~/out --to all --harness education --role instructor
+  symkit export --user --skills all
+  symkit import --user --skills NAME
 
 WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
          (never replaces existing), .agents/, pack docs/, vendor adapters
@@ -31,7 +33,10 @@ WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
 USER     install --user   agents and skills into $HOME (.grok .claude .agents .codex .kiro)
 EXPORT   symkit export DIR --to bedrock|foundry|all
          one role, one pack, one harness, or --all (every active role)
-SKIPS    git commit, network, installing or exporting into this kit repo
+SKILLS   symkit export --user --skills all|NAME[,NAME]
+         symkit import --user --skills all|NAME[,NAME]
+         skill folders only, to or from $HOME. Not a project install.
+SKIPS    git commit, network, installing or Bedrock/Foundry export into this kit repo
 
   Full flow:  symkit guide
   Install:    docs/install.md
@@ -129,6 +134,17 @@ EXPORT
   no chosen model. --all writes one artifact per active role. --to all
   means both targets. --pack includes core rules and always-on skills,
   not role skills. See docs/export.md.
+
+SKILLS
+  symkit export --user --skills all
+  symkit export --user --skills write-tests,pre-merge-check
+  symkit import --user --skills my-skill
+  Skill folders only. export writes $HOME (.agents, and grok claude
+  codex kiro unless --adapters says otherwise). import reads
+  ~/.agents/skills, then ~/.grok/skills, and writes the kit library.
+  No agents, rules, or project tree. A partial export adds skills.
+  uninstall --user --harness skills removes exported names that no
+  harness install still records.
 
 MORE
   docs/install.md    user how-to

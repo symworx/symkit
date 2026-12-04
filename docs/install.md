@@ -186,6 +186,32 @@ of truth lives. This command does not write `~/AGENTS.md`,
 recorded that name. `--root` is a hidden alias. See
 [root-install.md](root-install.md).
 
+## User skills
+
+Copy skill folders without installing a harness. This stays on `$HOME`.
+A project tree stays on `symkit install` so a role still decides which
+skills land there.
+
+```bash
+symkit export --user --skills all --yes
+symkit export --user --skills write-tests,pre-merge-check --yes
+symkit import --user --skills my-skill --yes
+```
+
+`export` reads `core/library/skills` and writes `~/.agents/skills/` plus
+the user adapters (default: grok, claude, codex, and kiro). It does not
+write agents, rules, or `AGENTS-SYMKIT.md`. A later export adds names.
+It does not remove a skill you left off the list.
+
+`import` reads `~/.agents/skills/`, then `~/.grok/skills/`, and writes
+`core/library/skills/` in this kit. It does not commit.
+
+Both take `--skills all` or a comma-separated list (`--skills` can be
+repeated). `--dry-run` prints the plan. Pass `--yes` when stdin is not a
+TTY. `uninstall --user --harness skills` removes exported names that no
+harness install still records. A personal skill that was never recorded
+stays.
+
 ## Uninstall
 
 ```bash
@@ -202,9 +228,10 @@ a home install. `--dry-run` prints the plan and removes nothing.
 
 ## What not to do
 
-- Do not run init/install/export against the symkit repo itself.
-  Export writes Bedrock and Foundry artifacts outside this repo
-  ([export.md](export.md)). It does not deploy.
+- Do not run init/install, or Bedrock/Foundry export, against the symkit
+  repo itself. `export DIR --to …` writes artifacts outside this repo
+  ([export.md](export.md)). It does not deploy. `import --user --skills`
+  is the command that writes `core/library/skills/`.
 - Do not commit `.agents/`, `.grok/`, `.claude/`, `.codex/`, `.symkit/`,
   `.kiro/skills/`, `.kiro/agents/`, or `.kiro/steering/symkit/`.
 - Do not push staff/instructor/ta packs to a student-visible branch.

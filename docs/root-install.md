@@ -79,6 +79,19 @@ on the project.
 
 Open a new Grok, Claude, Codex, or Kiro session after install.
 
+## Skills only
+
+```bash
+symkit export --user --skills all --yes
+symkit export --user --skills write-tests,pre-merge-check --yes
+symkit import --user --skills my-skill --yes
+```
+
+`export` copies those library skills into `$HOME` and leaves agents and
+harness rules alone. `import` copies a skill from `$HOME` back into
+`core/library/skills/`. Neither command installs a harness into a project.
+See [install.md](install.md#user-skills).
+
 ## Uninstall
 
 ```bash

@@ -776,7 +776,7 @@ pub(crate) fn write_user_state(target: &Path, catalog: &Catalog, records: &[Stat
     Ok(())
 }
 
-fn upsert_record(records: &mut Vec<StateRecord>, catalog: &Catalog, record: StateRecord) {
+pub(crate) fn upsert_record(records: &mut Vec<StateRecord>, catalog: &Catalog, record: StateRecord) {
     let canon = catalog.canonical_harness(&record.harness).to_string();
     records.retain(|rec| catalog.canonical_harness(&rec.harness) != canon);
     records.push(record);

@@ -10,4 +10,5 @@ pub mod gitignore;
 pub mod help;
 pub mod install;
 pub mod kit;
+pub mod skills;
 pub mod uninstall;

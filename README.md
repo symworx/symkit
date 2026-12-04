@@ -70,6 +70,8 @@ examples/             how to add a custom overlay
 | `symkit install --user` | Install agents and skills into `$HOME` (several harnesses) |
 | `symkit adapt <dir>` | Rewrite vendor adapters only |
 | `symkit export <dir>` | Bedrock AgentCore and Foundry artifacts (no deploy) |
+| `symkit export --user --skills all` | Copy library skills into `$HOME` (skills only) |
+| `symkit import --user --skills NAME` | Copy a `$HOME` skill into the kit library |
 | `symkit guide` | Big-picture flow, cargo vs clone, what to commit |
 | `symkit help` | Same usage text as `symkit --help` |
 
