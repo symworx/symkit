@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+## [0.5.1] - 2026-12-04
+
+### Changed
+
+### Added
+
 - `symkit export --user --skills all|NAME[,NAME]` copies library skills
   into `$HOME` (skills only; adapters default to all). `symkit import
   --user --skills …` copies them from `$HOME` into the kit library.
