@@ -1109,7 +1109,15 @@ harnesses:
         assert!(r.skills.contains(&"write-tests".into()));
         assert!(r.skills.contains(&"write-docs".into()));
         assert!(r.skills.contains(&"write-gherkin".into()));
+        assert!(r.skills.contains(&"pre-merge-check".into()));
+        assert!(r.skills.contains(&"release-review".into()));
         assert!(!r.skills.contains(&"write-prd".into()));
+        let engineer = cat.resolve("engineering", Some("engineer"), &[]).unwrap();
+        assert!(engineer.skills.contains(&"pre-merge-check".into()));
+        assert!(engineer.skills.contains(&"release-review".into()));
+        let materials = cat.resolve("engineering", Some("materials"), &[]).unwrap();
+        assert!(!materials.skills.contains(&"pre-merge-check".into()));
+        assert!(!materials.skills.contains(&"release-review".into()));
     }
 
     #[test]

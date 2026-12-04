@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `pre-merge-check` and `release-review` on engineering `engineer` / `swe`.
+  `pre-merge-check` runs before a feature branch merges to the default
+  branch. `release-review` runs before a release branch merges or a
+  release is cut. `materials` does not get either skill.
+
 ## [0.5.0] - 2026-12-03
 
 ### Changed

@@ -47,4 +47,6 @@ project already has one.
 
 - `match-repo.md`
 - Skills come from the installed role (`catalog.yaml`): `write-tests`,
-  `write-docs`, `write-gherkin`, `reproducibility-check`.
+  `write-docs`, `write-gherkin`, `reproducibility-check`,
+  `pre-merge-check` (feature branch → default branch), `release-review`
+  (release branch, before the cut).
