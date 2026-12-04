@@ -38,6 +38,10 @@ diff -q <("$CLI" help) <("$CLI" --help) >/dev/null || fail "help matches --help"
 "$CLI" show research | grep -q '^protocol	' || fail "show research protocol template"
 "$CLI" export --help | grep -q -- '--to' || fail "export --to"
 "$CLI" export --help | grep -q -- '--all' || fail "export --all"
+"$CLI" export --help | grep -q -- '--skills' || fail "export --skills"
+"$CLI" import --help | grep -q -- '--user' || fail "import --user"
+"$CLI" import --help | grep -q -- '--skills' || fail "import --skills"
+"$CLI" guide | grep -q 'export --user --skills' || fail "guide skill export"
 "$CLI" guide | grep -q 'docs/export.md' || fail "guide export"
 
 # materials then instructor
@@ -549,6 +553,35 @@ if grep -q 'executionRoleArn' "$T_EX/bedrock/engineering/engineer/harness.yaml";
 fi
 [[ -f "$T_EX/index.md" ]] || fail "export index"
 [[ -f "$T_EX/bedrock/engineering/engineer/EXPORT_NOTES.md" ]] || fail "bedrock notes"
+
+# user skill export is skills only and does not require a harness
+if "$CLI" export --skills write-tests --yes >/dev/null 2>&1; then
+  fail "skill export without --user"
+fi
+if "$CLI" import --skills all --yes >/dev/null 2>&1; then
+  fail "skill import without --user"
+fi
+SKILL_HOME="$WORKDIR/skill-home"
+mkdir -p "$SKILL_HOME"
+HOME="$SKILL_HOME" "$CLI" export --user --skills all --adapters none --dry-run | grep -q lab-tutor || fail "dry-run lists lab-tutor"
+HOME="$SKILL_HOME" "$CLI" export --user --skills all --adapters none --dry-run | grep -q course-prep || fail "dry-run lists course-prep"
+[[ ! -d "$SKILL_HOME/.agents/skills" ]] || fail "dry-run wrote skills"
+mkdir -p "$SKILL_HOME/.grok/skills/personal"
+echo mine > "$SKILL_HOME/.grok/skills/personal/SKILL.md"
+HOME="$SKILL_HOME" "$CLI" export --user --skills write-tests,pre-merge-check --adapters grok --yes >/dev/null
+[[ -f "$SKILL_HOME/.agents/skills/write-tests/SKILL.md" ]] || fail "user skill write-tests"
+[[ -f "$SKILL_HOME/.grok/skills/pre-merge-check/SKILL.md" ]] || fail "user grok pre-merge-check"
+[[ ! -d "$SKILL_HOME/.claude/skills/write-tests" ]] || fail "grok adapter wrote claude"
+[[ ! -d "$SKILL_HOME/.agents/agents" ]] || fail "skill export wrote agents"
+grep -q 'harness: skills' "$SKILL_HOME/.symkit/state.yaml" || fail "skills state record"
+HOME="$SKILL_HOME" "$CLI" export --user --skills lab-tutor --adapters grok --yes >/dev/null
+[[ -f "$SKILL_HOME/.agents/skills/write-tests/SKILL.md" ]] || fail "partial export dropped write-tests"
+[[ -f "$SKILL_HOME/.agents/skills/lab-tutor/SKILL.md" ]] || fail "partial export lab-tutor"
+[[ -f "$SKILL_HOME/.grok/skills/personal/SKILL.md" ]] || fail "personal skill removed"
+HOME="$SKILL_HOME" "$CLI" uninstall --user --harness skills --yes >/dev/null
+[[ ! -d "$SKILL_HOME/.agents/skills/write-tests" ]] || fail "uninstall skills left write-tests"
+[[ ! -d "$SKILL_HOME/.agents/skills/lab-tutor" ]] || fail "uninstall skills left lab-tutor"
+[[ -f "$SKILL_HOME/.grok/skills/personal/SKILL.md" ]] || fail "uninstall skills removed personal"
 
 # staff and learner stay separate; a second export leaves the first artifact
 T_ED="$WORKDIR/export-edu"

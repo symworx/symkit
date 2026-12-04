@@ -1,7 +1,12 @@
 # Export
 
-`symkit export` writes reviewable artifacts for Amazon Bedrock AgentCore and
-Microsoft Foundry. It does not deploy, commit, or choose a model.
+`symkit export DIR --to …` writes reviewable artifacts for Amazon Bedrock
+AgentCore and Microsoft Foundry. It does not deploy, commit, or choose a
+model.
+
+`symkit export --user --skills all` (or a comma-separated list) is a
+different mode. It copies skill folders from this kit's library into
+`$HOME`. See [User skills](install.md#user-skills).
 
 ```bash
 symkit export ~/out --to bedrock --harness education --role instructor

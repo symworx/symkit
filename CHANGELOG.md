@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `symkit export --user --skills all|NAME[,NAME]` copies library skills
+  into `$HOME` (skills only; adapters default to all). `symkit import
+  --user --skills …` copies them from `$HOME` into the kit library.
+  A project tree is not a target. `uninstall --user --harness skills`
+  removes exported names that no harness install still records.
 - `pre-merge-check` and `release-review` on engineering `engineer` / `swe`.
   `pre-merge-check` runs before a feature branch merges to the default
   branch. `release-review` runs before a release branch merges or a

@@ -40,6 +40,11 @@ use symkit::{
         find_kit_root,
         is_kit_root,
     },
+    skills::{
+        self,
+        Direction,
+        SkillRequest,
+    },
     uninstall,
 };
 
@@ -80,11 +85,16 @@ enum Command {
         long_about = "Remove the harness symkit recorded in .symkit/state.yaml.\nManaged skills, agents, and rules are deleted. Other files stay.\nPass --user to uninstall the home install. Add --harness to remove one harness and leave the others.\nScaffold, docs, and migration-docs are left in place."
     )]
     Uninstall(UninstallArgs),
-    /// Write Bedrock and Foundry artifacts (no deploy)
+    /// Write Bedrock and Foundry artifacts, or copy skills to $HOME
     #[command(
-        long_about = "Write reviewable artifacts for Amazon Bedrock AgentCore and Microsoft Foundry.\nDoes not deploy, commit, or choose a model.\n\n--to bedrock, --to foundry, or --to all (both targets).\n--harness H exports every distinct role of that harness, one artifact each.\n--harness H --role R exports that role. An alias writes the same artifact as its longer id.\n--harness H --pack P exports that pack plus core rules and always-on skills (not role skills). Repeat --pack.\n--all exports every distinct active role, one artifact each. It does not merge different agents and does not take --harness, --role, or --pack."
+        long_about = "Write reviewable artifacts for Amazon Bedrock AgentCore and Microsoft Foundry.\nDoes not deploy, commit, or choose a model.\n\n--to bedrock, --to foundry, or --to all (both targets).\n--harness H exports every distinct role of that harness, one artifact each.\n--harness H --role R exports that role. An alias writes the same artifact as its longer id.\n--harness H --pack P exports that pack plus core rules and always-on skills (not role skills). Repeat --pack.\n--all exports every distinct active role, one artifact each. It does not merge different agents and does not take --harness, --role, or --pack.\n\nSkill folders only, into $HOME (not a project tree):\n  symkit export --user --skills all\n  symkit export --user --skills NAME[,NAME]\nNo agents, rules, or harness overlay. Adapters default to all. The inverse is symkit import --user --skills."
     )]
     Export(ExportArgs),
+    /// Copy skills from $HOME into the kit library
+    #[command(
+        long_about = "Copy skill folders from $HOME into the kit library (core/library/skills).\nSkills only. --user is required. There is no project target.\n\n--skills all, or a comma-separated list, or repeat --skills.\nReads ~/.agents/skills, then ~/.grok/skills.\nPreview prints. Pass --yes when stdin is not a TTY. Does not commit."
+    )]
+    Import(ImportArgs),
     /// Rewrite vendor adapters only
     Adapt {
         /// Target directory (already installed)
@@ -107,10 +117,10 @@ enum Command {
 
 #[derive(Args)]
 struct ExportArgs {
-    /// Destination directory (created if needed)
-    dest: PathBuf,
-    /// Target: bedrock, foundry, or all (repeatable)
-    #[arg(long = "to", value_name = "TARGET", action = clap::ArgAction::Append, required = true)]
+    /// Destination directory (required for Bedrock/Foundry; omit with --user --skills)
+    dest: Option<PathBuf>,
+    /// Target: bedrock, foundry, or all (repeatable; required for Bedrock/Foundry)
+    #[arg(long = "to", value_name = "TARGET", action = clap::ArgAction::Append)]
     to: Vec<String>,
     /// Harness id (`symkit list`)
     #[arg(long)]
@@ -124,6 +134,37 @@ struct ExportArgs {
     /// Every active role, one artifact each
     #[arg(long)]
     all: bool,
+    /// Write without prompting
+    #[arg(long = "yes", short = 'y')]
+    yes: bool,
+    /// Print the plan and exit
+    #[arg(long)]
+    dry_run: bool,
+    /// Copy skills to $HOME. Not a project install.
+    #[arg(long = "user", alias = "root")]
+    user: bool,
+    /// all, or skill names (repeatable; commas allowed)
+    #[arg(long = "skills", value_name = "NAME", action = clap::ArgAction::Append)]
+    skills: Vec<String>,
+    /// Adapter set for --user --skills: grok, claude, codex, kiro, all, none
+    #[arg(long)]
+    adapters: Option<String>,
+    /// Add one adapter for --user --skills (repeatable)
+    #[arg(long = "adapter", action = clap::ArgAction::Append)]
+    adapter: Vec<String>,
+    /// Same as --adapters all for --user --skills
+    #[arg(long = "adapters-all")]
+    adapters_all: bool,
+}
+
+#[derive(Args, Default)]
+struct ImportArgs {
+    /// Read skills from $HOME. Required. There is no project target.
+    #[arg(long = "user", alias = "root")]
+    user: bool,
+    /// all, or skill names (repeatable; commas allowed)
+    #[arg(long = "skills", value_name = "NAME", action = clap::ArgAction::Append)]
+    skills: Vec<String>,
     /// Write without prompting
     #[arg(long = "yes", short = 'y')]
     yes: bool,
@@ -262,18 +303,8 @@ fn run() -> Result<()> {
         Some(Command::Init(args)) => cmd_init(&kit_root, &catalog, args),
         Some(Command::Install(args)) => cmd_install(&kit_root, &catalog, args),
         Some(Command::Uninstall(args)) => cmd_uninstall(&catalog, args),
-        Some(Command::Export(args)) => export::run(&export::ExportRequest {
-            kit_root,
-            dest: args.dest,
-            catalog,
-            targets: args.to,
-            harness: args.harness,
-            role: args.role,
-            packs: args.pack,
-            all: args.all,
-            yes: args.yes,
-            dry_run: args.dry_run,
-        }),
+        Some(Command::Export(args)) => cmd_export(&kit_root, &catalog, args),
+        Some(Command::Import(args)) => cmd_import(&kit_root, &catalog, args),
         Some(Command::Adapt {
             target,
             adapters,
@@ -285,6 +316,121 @@ fn run() -> Result<()> {
             install::adapt_only(&target, &adapters)
         }
     }
+}
+
+fn cmd_export(kit_root: &Path, catalog: &Catalog, args: ExportArgs) -> Result<()> {
+    if skill_export_flags(&args) {
+        return cmd_skill_export(kit_root, catalog, args);
+    }
+    let dest = args.dest.ok_or_else(|| {
+        Error::Msg(
+            "usage: symkit export DIR --to bedrock|foundry|all [--harness H]\n   or: symkit export --user --skills all|NAME[,NAME]".into(),
+        )
+    })?;
+    if args.to.is_empty() {
+        return Err(Error::Msg(
+            "export DIR needs --to bedrock, foundry, or all. For skills, use export --user --skills.".into(),
+        ));
+    }
+    export::run(&export::ExportRequest {
+        kit_root: kit_root.to_path_buf(),
+        dest,
+        catalog: catalog.clone(),
+        targets: args.to,
+        harness: args.harness,
+        role: args.role,
+        packs: args.pack,
+        all: args.all,
+        yes: args.yes,
+        dry_run: args.dry_run,
+    })
+}
+
+fn skill_export_flags(args: &ExportArgs) -> bool {
+    args.user || !args.skills.is_empty() || args.adapters.is_some() || !args.adapter.is_empty() || args.adapters_all
+}
+
+fn cmd_skill_export(kit_root: &Path, catalog: &Catalog, args: ExportArgs) -> Result<()> {
+    if args.dest.is_some()
+        || !args.to.is_empty()
+        || args.harness.is_some()
+        || args.role.is_some()
+        || !args.pack.is_empty()
+        || args.all
+    {
+        return Err(Error::Msg(
+            "pass either `export DIR --to bedrock|foundry|all` or `export --user --skills all|NAME`. --skills all is the skill list; --all is every Bedrock/Foundry role."
+                .into(),
+        ));
+    }
+    if !args.user {
+        return Err(Error::Msg(
+            "skill export is user-level only; pass --user. A project install stays on `symkit install` so role skills stay with that role."
+                .into(),
+        ));
+    }
+    if args.skills.is_empty() {
+        return Err(Error::Msg("--skills needs all or a skill name".into()));
+    }
+    let home = user_home_dir()?;
+    let adapters = user_adapters(catalog, args.adapters.as_deref(), &args.adapter, args.adapters_all)?;
+    skills::run(&SkillRequest {
+        kit_root: kit_root.to_path_buf(),
+        home,
+        catalog: catalog.clone(),
+        direction: Direction::Export,
+        skills: args.skills,
+        adapters,
+        yes: args.yes,
+        dry_run: args.dry_run,
+    })
+}
+
+fn cmd_import(kit_root: &Path, catalog: &Catalog, args: ImportArgs) -> Result<()> {
+    if !args.user {
+        return Err(Error::Msg(
+            "skill import is user-level only; pass --user. It reads $HOME and writes the kit library, not a project tree."
+                .into(),
+        ));
+    }
+    if args.skills.is_empty() {
+        return Err(Error::Msg("--skills needs all or a skill name".into()));
+    }
+    let home = user_home_dir()?;
+    skills::run(&SkillRequest {
+        kit_root: kit_root.to_path_buf(),
+        home,
+        catalog: catalog.clone(),
+        direction: Direction::Import,
+        skills: args.skills,
+        adapters: Vec::new(),
+        yes: args.yes,
+        dry_run: args.dry_run,
+    })
+}
+
+fn user_home_dir() -> Result<PathBuf> {
+    let home = user_home()?;
+    if !home.is_dir() {
+        return Err(Error::TargetNotDir(home));
+    }
+    let home = std::fs::canonicalize(&home)?;
+    warn_relocated_config_homes(&home);
+    Ok(home)
+}
+
+fn user_adapters(catalog: &Catalog, spec: Option<&str>, extra: &[String], adapters_all: bool) -> Result<Vec<String>> {
+    let default = if catalog.adapters.all.is_empty() {
+        all_adapters()
+    } else {
+        catalog.adapters.all.clone()
+    };
+    let default_ref: &[String] = if spec.is_none() && extra.is_empty() && !adapters_all {
+        &default
+    } else {
+        &catalog.adapters.default
+    };
+    resolve_adapters(spec, extra, adapters_all, default_ref)
 }
 
 fn cmd_install(kit_root: &Path, catalog: &Catalog, args: WorkArgs) -> Result<()> {
