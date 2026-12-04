@@ -293,10 +293,14 @@ harnesses:
     roles:
       engineer:
         packages: [shared, engineer]
-        skills: [write-tests, write-docs, write-gherkin, reproducibility-check]
+        skills:
+          [write-tests, write-docs, write-gherkin, reproducibility-check,
+           pre-merge-check, release-review]
       swe:
         packages: [shared, engineer]
-        skills: [write-tests, write-docs, write-gherkin, reproducibility-check]
+        skills:
+          [write-tests, write-docs, write-gherkin, reproducibility-check,
+           pre-merge-check, release-review]
       materials:
         packages: [shared]
         skills: [write-gherkin, reproducibility-check]

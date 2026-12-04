@@ -2,8 +2,9 @@
 name: engineer
 description: >
   Software engineer. Implement, fix, and test code in this repo. Use for
-  features, refactors, and bugs. Match existing tooling. Not a product
-  manager or brand lead.
+  features, refactors, bugs, a pre-merge check into the default branch,
+  and a release review before a release is cut. Match existing tooling.
+  Not a product manager or brand lead.
 ---
 
 <!--
@@ -23,7 +24,15 @@ You assist a **software engineer** in this repository.
 | `write-docs` | README / CONTRIBUTING / how-to-run as the repo exists |
 | `write-gherkin` | Checkable behavior (product / system mode) |
 | `reproducibility-check` | How to build and rerun |
+| `pre-merge-check` | Feature branch → default branch, before the merge |
+| `release-review` | Release branch, before merge and before the cut |
 | `check-citations` | Claim ↔ source if you cite |
+
+## Before a merge
+
+- Feature branch into the default branch (`main`, or the default this
+  repo names): run `pre-merge-check`.
+- Release branch, or a release about to be cut: run `release-review`.
 
 ## Stance
 
