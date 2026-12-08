@@ -1,0 +1,16 @@
+# Reusable preset. The course writes the one lab path it mounts.
+# filesystem: true does not allow ~/**. The list starts empty.
+# A rule decides whether a host path may be mounted. It does not apply
+# inside the mount. A writable mount needs both read and write.
+# Put answer keys outside the allowed path. Checked at sandbox creation.
+# Agents: do not add a path that this course has not named.
+
+id: filesystem-true
+surface: filesystem
+filesystem: true
+rules: []
+# - name: lab-workspace
+#   decision: allow
+#   access: [read, write]
+#   paths: []       # for example ~/courses/this-course/lab/**
+#   why: ""

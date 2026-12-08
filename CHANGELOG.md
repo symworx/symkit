@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Shared sandbox presets in `policies/` (`network-false` /
+  `network-true`, and the same pair for filesystem and MCP). They are
+  not a harness and not a kit.
+
 ## [0.5.1] - 2026-12-04
 
 ### Changed

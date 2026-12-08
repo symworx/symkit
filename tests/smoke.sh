@@ -406,6 +406,19 @@ if "$CLI" install "$T_SLO" --harness education --role materials --docs nope --ye
 fi
 grep -q 'unknown doc template' "$WORKDIR/err-tmpl" || fail "unknown template message"
 
+# shared sandbox presets live outside every harness
+[[ -f "$ROOT/policies/network/network-false.yml" ]] || fail "network-false preset"
+[[ -f "$ROOT/policies/network/network-true.yml" ]] || fail "network-true preset"
+[[ -f "$ROOT/policies/filesystem/filesystem-false.yml" ]] || fail "filesystem-false preset"
+[[ -f "$ROOT/policies/filesystem/filesystem-true.yml" ]] || fail "filesystem-true preset"
+[[ -f "$ROOT/policies/mcp/mcp-false.cedar" ]] || fail "mcp-false preset"
+[[ -f "$ROOT/policies/mcp/mcp-true.cedar" ]] || fail "mcp-true preset"
+grep -q 'network: false' "$ROOT/policies/network/network-false.yml" || fail "network-false flag"
+grep -q 'network: true' "$ROOT/policies/network/network-true.yml" || fail "network-true flag"
+if "$CLI" show education | grep -q '^sbx-policy	'; then
+  fail "sandbox policy must not be an education template"
+fi
+
 # user install: fake HOME, never the real one
 "$CLI" install --help | grep -q -- '--user' || fail "install --user flag"
 if "$CLI" install --help | grep -q -- '--root'; then

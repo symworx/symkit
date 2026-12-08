@@ -28,7 +28,9 @@ Add the harness under `harnesses:` in `catalog.yaml`:
   If a role package ships extra specialist agents, list those filenames too.
 - `workspace` path if you have a scaffold
 - optional `templates:` map (`id: { path, dest }`) for `--docs <id>` blanks.
-  Education ships `slos`; research ships `aims` and `protocol`. Product,
+  Education ships `slos`; research ships `aims` and `protocol`. Sandbox
+  policy presets live in `policies/` at the kit root, not in a harness.
+  Product,
   creative, and performance already scaffold their truth dirs
   (`docs/prd/`, `docs/brand/`, `docs/program/`). Finance scaffolds
   `docs/engagement/`, `docs/plan/`, `books/`, and `returns/`. Legal

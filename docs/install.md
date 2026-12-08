@@ -103,6 +103,10 @@ replace a kit-only blank, not a filled course file. `symkit show education` and
 `symkit show research` list template ids (education: `slos`; research:
 `aims`, `protocol`). `teaching` is a deprecated alias for `education`.
 
+Sandbox network, filesystem, and MCP presets live in `policies/` at the
+kit root. They are shared by every harness. They are not kits and they
+are not copied by `--docs`.
+
 ## New workspace (kit-only stubs, or other harnesses)
 
 Folder stubs plus agent packs when you are **not** using symcourse:

@@ -93,7 +93,8 @@ PRIMARY FLOW
 
   --docs <id> copies a catalogued faculty-owned blank into docs/ or
   documents/ (detected; --docs-root if both exist). Copy-if-missing unless
-  --force. symkit show <harness> lists ids.
+  --force. symkit show <harness> lists ids. Sandbox policy presets live
+  in policies/ and are not a harness or a --docs copy.
 
 ADAPTERS
   Canonical trees are AGENTS-SYMKIT.md + .agents/ (+ docs/). AGENTS.md

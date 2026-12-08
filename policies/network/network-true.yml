@@ -1,0 +1,27 @@
+# Reusable preset. The course writes the destinations it actually uses.
+# network: true does not allow every host. The list starts empty.
+# Apply as an organization network policy. Until a host is written here,
+# this file grants nothing.
+# Agents: do not add a host that this course has not named.
+
+id: network-true
+surface: network
+network: true
+approval: false
+rules: []
+# - name: model-api
+#   decision: allow
+#   type: all-traffic
+#   protocol: tcp
+#   destinations: []
+#   why: ""
+#
+# Read-only HTTP:
+# - name: lab-handout
+#   decision: allow
+#   type: http
+#   destinations: []
+#   methods: [GET, HEAD]
+#   why: ""
+#
+# decision: deny wins over allow.

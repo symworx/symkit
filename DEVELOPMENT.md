@@ -80,6 +80,7 @@ harnesses/<name>/
   packages/<pkg>/     AGENTS.md, .agents/{rules,skills,agents}, docs/
   templates/          faculty-owned blanks copied by `--docs <id>`
   workspace/          copied only by `symkit init --scaffold`
+policies/             shared sandbox presets (network, filesystem, MCP)
 examples/             overlay pattern (not registered by default)
 docs/                 install, UX, authoring
 tests/smoke.sh        installer behavior
