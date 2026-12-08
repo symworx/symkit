@@ -28,6 +28,66 @@ adapters:
     skills: .kiro/skills
     agents: .kiro/agents
 
+policies:
+  presets:
+    network-false:
+      surface: network
+      path: policies/network/network-false.yml
+    network-true:
+      surface: network
+      path: policies/network/network-true.yml
+    filesystem-false:
+      surface: filesystem
+      path: policies/filesystem/filesystem-false.yml
+    filesystem-true:
+      surface: filesystem
+      path: policies/filesystem/filesystem-true.yml
+    mcp-false:
+      surface: mcp
+      path: policies/mcp/mcp-false.cedar
+    mcp-true:
+      surface: mcp
+      path: policies/mcp/mcp-true.cedar
+  overlays:
+    network: policies/network/network.tmp.yml
+    filesystem: policies/filesystem/filesystem.tmp.yml
+    mcp: policies/mcp/mcp.tmp.cedar
+  use_cases:
+    coursework:
+      description: Lab session. On-presets, plus the local overlay for hosts and the lab path.
+      learner:
+        network: network-true
+        filesystem: filesystem-true
+        mcp: mcp-false
+        overlay: [network, filesystem]
+      instructor:
+        network: network-true
+        filesystem: filesystem-true
+        mcp: mcp-false
+        overlay: [network, filesystem]
+    exam:
+      description: No destinations, no host mount, gateway closed.
+      learner:
+        network: network-false
+        filesystem: filesystem-false
+        mcp: mcp-false
+      instructor:
+        network: network-false
+        filesystem: filesystem-false
+        mcp: mcp-false
+    coursework-mcp:
+      description: Coursework when the lab names one remote MCP server.
+      learner:
+        network: network-true
+        filesystem: filesystem-true
+        mcp: mcp-true
+        overlay: [network, filesystem, mcp]
+      instructor:
+        network: network-true
+        filesystem: filesystem-true
+        mcp: mcp-true
+        overlay: [network, filesystem, mcp]
+
 canonical:
   agents_md: AGENTS.md
   agents_overlay: AGENTS-SYMKIT.md

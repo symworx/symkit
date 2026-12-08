@@ -105,7 +105,9 @@ replace a kit-only blank, not a filled course file. `symkit show education` and
 
 Sandbox network, filesystem, and MCP presets live in `policies/` at the
 kit root. They are shared by every harness. They are not kits and they
-are not copied by `--docs`.
+are not copied by `--docs`. `catalog.yaml` combines them into use cases
+(`coursework`, `exam`, `coursework-mcp`) for a learner and an
+instructor. `symkit policies` prints that list. It does not apply them.
 
 ## New workspace (kit-only stubs, or other harnesses)
 

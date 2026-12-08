@@ -18,6 +18,8 @@ EXAMPLES
   cargo install --locked symkit # or GitHub Release / ./cli/symkit
   symkit list
   symkit show education
+  symkit policies
+  symkit policies coursework
   symkit init ~/course --harness education --role instructor --scaffold --docs slos
   symkit install ~/study --harness research --role researcher --docs aims --docs protocol
   symkit install --user --harness engineering --role engineer
@@ -33,6 +35,8 @@ WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
 USER     install --user   agents and skills into $HOME (.grok .claude .agents .codex .kiro)
 EXPORT   symkit export DIR --to bedrock|foundry|all
          one role, one pack, one harness, or --all (every active role)
+POLICIES symkit policies [USE_CASE]
+         shared presets and learner/instructor combinations. Not installed.
 SKILLS   symkit export --user --skills all|NAME[,NAME]
          symkit import --user --skills all|NAME[,NAME]
          skill folders only, to or from $HOME. Not a project install.

@@ -20,15 +20,20 @@ symkit does not call `sbx` and does not apply these files.
 | Filesystem | `filesystem/filesystem-false.yml` | `filesystem/filesystem-true.yml` | `filesystem/filesystem.tmp.yml` |
 | MCP | `mcp/mcp-false.cedar` | `mcp/mcp-true.cedar` | `mcp/mcp.tmp.cedar` |
 
-| Session | Network | Filesystem | MCP |
-|:--------|:--------|:-----------|:----|
-| Exam, or any sandbox that must not leave the VM | `network-false` | `filesystem-false` | `mcp-false` |
-| Lab | `network-true` | `filesystem-true` | `mcp-false`, or `mcp-true` when the lab names one server |
-| Staff | same files as the lab | same files | same files |
+`catalog.yaml` names the combinations. `symkit policies` prints them.
+`symkit policies coursework` prints one. Learner and instructor are the
+two audiences. The instructor row also covers a TA.
 
-Staff and learners use the same presets. A wider staff mount is a path
-written into the course's own filesystem file, not a second copy of
-this tree inside a harness.
+| Use case | Network | Filesystem | MCP | Local overlay |
+|:---------|:--------|:-----------|:----|:--------------|
+| `exam` | `network-false` | `filesystem-false` | `mcp-false` | none |
+| `coursework` | `network-true` | `filesystem-true` | `mcp-false` | network, filesystem |
+| `coursework-mcp` | `network-true` | `filesystem-true` | `mcp-true` | network, filesystem, mcp |
+
+Both audiences use the same presets in each use case. A wider staff
+mount is a path in `filesystem.tmp.yml`, not another preset. An exam
+is closed for both. A grading mount would be a new use case in the
+catalog.
 
 ## What the booleans mean
 

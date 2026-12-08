@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `network-true`, and the same pair for filesystem and MCP). They are
   not a harness and not a kit. Course hosts and paths go in the
   gitignored `*.tmp.yml` and `*.tmp.cedar` file beside the preset.
+- `catalog.yaml` `policies.use_cases` names learner and instructor
+  combinations (`coursework`, `exam`, `coursework-mcp`). `symkit
+  policies` prints them. It does not copy or apply the files.
 
 ## [0.5.1] - 2026-12-04
 

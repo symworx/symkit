@@ -70,6 +70,14 @@ enum Command {
         /// Harness id (`symkit list`)
         harness: String,
     },
+    /// Shared sandbox policy presets and use-case combinations
+    #[command(
+        long_about = "List sandbox policy presets and the use cases that combine them.\nA use case names one preset per surface for learner and for instructor.\nOmit the name to print every use case. Pass a name to print that one.\nDoes not copy files, apply policy, or call sbx."
+    )]
+    Policies {
+        /// Use case id (`coursework`, `exam`, …). Omit to list all.
+        use_case: Option<String>,
+    },
     /// Create or activate a workspace
     #[command(
         long_about = "Create the target directory if needed, then install the harness.\nOn a TTY, missing target / harness / role / scaffold are prompted.\nAdd --scaffold to copy workspace folder stubs (skipped if they already exist).\nAdd --docs <id> to copy a catalogued faculty-owned blank (slos, aims, …) into docs/ or documents/."
@@ -298,6 +306,11 @@ fn run() -> Result<()> {
                 return Err(Error::ShowUsage);
             }
             print!("{}", catalog.format_show(&harness)?);
+            Ok(())
+        }
+        Some(Command::Policies { use_case }) => {
+            let only = use_case.as_deref().filter(|name| !name.is_empty());
+            print!("{}", catalog.format_policies(only)?);
             Ok(())
         }
         Some(Command::Init(args)) => cmd_init(&kit_root, &catalog, args),
