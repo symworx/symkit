@@ -1,7 +1,4 @@
 # Reusable preset. No host path may be mounted.
-# Create the sandbox with no workspace path.
-# Checked when the sandbox is created.
-# Agents: do not add a path to this preset.
 
 id: filesystem-false
 surface: filesystem

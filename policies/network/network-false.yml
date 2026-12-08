@@ -1,7 +1,5 @@
 # Reusable preset. Outbound closed.
-# Apply as an organization network policy. This file grants nothing.
-# Agents: do not add a host to this preset. A course that needs a host
-# uses network-true.yml instead.
+# Apply as an organization network policy.
 
 id: network-false
 surface: network

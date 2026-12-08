@@ -3,7 +3,6 @@
 # A rule decides whether a host path may be mounted. It does not apply
 # inside the mount. A writable mount needs both read and write.
 # Put answer keys outside the allowed path. Checked at sandbox creation.
-# Agents: do not add a path that this course has not named.
 
 id: filesystem-true
 surface: filesystem

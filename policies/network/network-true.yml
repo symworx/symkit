@@ -2,7 +2,6 @@
 # network: true does not allow every host. The list starts empty.
 # Apply as an organization network policy. Until a host is written here,
 # this file grants nothing.
-# Agents: do not add a host that this course has not named.
 
 id: network-true
 surface: network
