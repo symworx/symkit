@@ -1,0 +1,14 @@
+# Local overlay. Gitignored. Write this course's mount paths here.
+# Leave filesystem-false.yml and filesystem-true.yml unchanged.
+# filesystem: true does not allow ~/**. Until a path is written here,
+# this file grants nothing.
+
+id: filesystem-local
+surface: filesystem
+filesystem: true
+rules: []
+# - name: lab-workspace
+#   decision: allow
+#   access: [read, write]
+#   paths: []       # for example ~/courses/this-course/lab/**
+#   why: ""

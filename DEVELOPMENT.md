@@ -29,9 +29,10 @@ cargo +nightly fmt --version
 - End users can install a GitHub Release binary with no Rust toolchain
   (see [docs/install.md](docs/install.md)). Contributors still need
   **stable** `rustc` / `cargo` plus nightly rustfmt.
-- The binary embeds `catalog.yaml`, `core/`, and `harnesses/` at compile
-  time (`include_str!` / `include_dir!`). A checkout still wins over the
-  embedded cache so local edits are what `./cli/symkit` installs.
+- The binary embeds `catalog.yaml`, `core/`, `harnesses/`, and `policies/`
+  at compile time (`include_str!` / `include_dir!`). `build.rs` copies
+  the presets and skips gitignored `*.tmp` overlays. A checkout still
+  wins over the embedded cache so local edits are what `./cli/symkit` installs.
 
 ## Common commands
 
@@ -80,6 +81,7 @@ harnesses/<name>/
   packages/<pkg>/     AGENTS.md, .agents/{rules,skills,agents}, docs/
   templates/          faculty-owned blanks copied by `--docs <id>`
   workspace/          copied only by `symkit init --scaffold`
+policies/             shared sandbox presets (network, filesystem, MCP)
 examples/             overlay pattern (not registered by default)
 docs/                 install, UX, authoring
 tests/smoke.sh        installer behavior

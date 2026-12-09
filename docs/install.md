@@ -35,7 +35,8 @@ macOS Gatekeeper and Windows SmartScreen may warn on an unsigned download
 (there is no Apple Developer ID / Authenticode cert on these builds). Open
 via Finder/Explorer once, or `xattr -d com.apple.quarantine symkit` on macOS.
 
-The binary embeds `catalog.yaml`, `core/`, and `harnesses/`. The first run
+The binary embeds `catalog.yaml`, `core/`, `harnesses/`, and `policies/`.
+Gitignored `*.tmp.yml` and `*.tmp.cedar` overlays are not embedded. The first run
 that is **not** inside a checkout writes them under
 `$XDG_DATA_HOME/symkit/<version>/` (or `~/.local/share/symkit/<version>/`;
 `%LOCALAPPDATA%\symkit\<version>` on Windows).
@@ -102,6 +103,14 @@ code and title filled in; nested install will skip it. Use `--force` to
 replace a kit-only blank, not a filled course file. `symkit show education` and
 `symkit show research` list template ids (education: `slos`; research:
 `aims`, `protocol`). `teaching` is a deprecated alias for `education`.
+
+Sandbox network, filesystem, and MCP presets live in `policies/` at the
+kit root. They are shared by every harness. They are a checklist, not a
+Docker policy document and not a kit, and `--docs` does not copy them.
+`catalog.yaml` combines them into use cases (`coursework`, `exam`,
+`coursework-mcp`) for a learner and an instructor. `symkit policies`
+prints that list. An admin transcribes the chosen row into Docker Home.
+symkit does not apply it.
 
 ## New workspace (kit-only stubs, or other harnesses)
 

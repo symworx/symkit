@@ -87,6 +87,32 @@ pub enum Error {
     NeedYes,
     #[error("usage: symkit show <harness>")]
     ShowUsage,
+    #[error("unknown policy preset '{name}' (have: {known})")]
+    UnknownPolicyPreset { name: String, known: String },
+    #[error("unknown policy use case '{name}' (have: {known})")]
+    UnknownPolicyUseCase { name: String, known: String },
+    #[error("policy preset '{name}' surface '{surface}' is not network, filesystem, or mcp")]
+    PolicySurface { name: String, surface: String },
+    #[error(
+        "policy preset '{name}' is surface '{surface}'; use case '{use_case}' {audience} slot '{slot}' needs that surface"
+    )]
+    PolicySlot {
+        name: String,
+        surface: String,
+        use_case: String,
+        audience: String,
+        slot: String,
+    },
+    #[error("policy path '{0}' must stay inside the kit")]
+    PolicyPath(String),
+    #[error("policy file missing: {0}")]
+    PolicyMissing(String),
+    #[error("use case '{use_case}' {audience} overlay '{name}' is not a known overlay")]
+    PolicyOverlay {
+        use_case: String,
+        audience: String,
+        name: String,
+    },
     #[error("{0}")]
     Io(#[from] std::io::Error),
     #[error("catalog.yaml: {0}")]

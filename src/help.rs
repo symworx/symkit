@@ -18,6 +18,8 @@ EXAMPLES
   cargo install --locked symkit # or GitHub Release / ./cli/symkit
   symkit list
   symkit show education
+  symkit policies
+  symkit policies coursework
   symkit init ~/course --harness education --role instructor --scaffold --docs slos
   symkit install ~/study --harness research --role researcher --docs aims --docs protocol
   symkit install --user --harness engineering --role engineer
@@ -33,6 +35,8 @@ WRITES   AGENTS-SYMKIT.md (harness, last pack wins), AGENTS.md pointer
 USER     install --user   agents and skills into $HOME (.grok .claude .agents .codex .kiro)
 EXPORT   symkit export DIR --to bedrock|foundry|all
          one role, one pack, one harness, or --all (every active role)
+POLICIES symkit policies [USE_CASE]
+         shared presets and learner/instructor combinations. Not installed.
 SKILLS   symkit export --user --skills all|NAME[,NAME]
          symkit import --user --skills all|NAME[,NAME]
          skill folders only, to or from $HOME. Not a project install.
@@ -64,7 +68,7 @@ HOW TO GET THE BINARY
                            # compile from crates.io (needs Rust)
   ./cli/symkit …           # from a clone; uses that checkout
 
-  Release binaries and cargo install both embed catalog + harnesses;
+  Release binaries and cargo install both embed catalog, harnesses, and policies/;
   first run extracts them to $XDG_DATA_HOME/symkit/<version>/ (or
   %LOCALAPPDATA%\\symkit\\<version> on Windows). Running from inside a
   checkout uses the files on disk, not the embed. Set SYMKIT_ROOT to
@@ -93,7 +97,9 @@ PRIMARY FLOW
 
   --docs <id> copies a catalogued faculty-owned blank into docs/ or
   documents/ (detected; --docs-root if both exist). Copy-if-missing unless
-  --force. symkit show <harness> lists ids.
+  --force. symkit show <harness> lists ids. Sandbox policy presets live
+  in policies/. They are a checklist an admin transcribes, not a
+  harness, a kit, or a --docs copy.
 
 ADAPTERS
   Canonical trees are AGENTS-SYMKIT.md + .agents/ (+ docs/). AGENTS.md

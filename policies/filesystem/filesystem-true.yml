@@ -1,0 +1,16 @@
+# Reusable preset. Leave this file unchanged.
+# filesystem: true does not allow ~/**. The list stays empty.
+# Docker does not load this file. The lab path goes in filesystem.tmp.yml.
+# A rule decides whether a host path may be mounted. It does not apply
+# inside the mount. A writable mount needs both read and write.
+# Put answer keys outside the allowed path. Checked at sandbox creation.
+
+id: filesystem-true
+surface: filesystem
+filesystem: true
+rules: []
+# - name: lab-workspace
+#   decision: allow
+#   access: [read, write]
+#   paths: []       # for example ~/courses/this-course/lab/**
+#   why: ""

@@ -136,7 +136,7 @@ needed. End users can install a GitHub Release binary instead (see
 [docs/install.md](docs/install.md)).
 
 GitHub Release binaries and `cargo install --locked symkit` both embed the
-catalog and harness trees. Outside a checkout, the CLI extracts them to
+catalog, harness trees, and `policies/`. Outside a checkout, the CLI extracts them to
 `$XDG_DATA_HOME/symkit/<version>/`. Set `SYMKIT_ROOT` to force a checkout.
 
 ## Contributing

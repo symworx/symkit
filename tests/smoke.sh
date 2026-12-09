@@ -34,6 +34,14 @@ diff -q <("$CLI" help) <("$CLI" --help) >/dev/null || fail "help matches --help"
 "$CLI" init --help | grep -q 'Target directory' || fail "init flag help"
 "$CLI" init --help | grep -q -- '--docs' || fail "init --docs flag"
 "$CLI" show education | grep -q '^slos	' || fail "show education slos template"
+"$CLI" policies | grep -q '^USE_CASE=coursework$' || fail "policies lists coursework"
+"$CLI" policies | grep -q '^USE_CASE=exam$' || fail "policies lists exam"
+"$CLI" policies coursework | grep -q $'learner\tnetwork\tnetwork-true\t' || fail "coursework learner network"
+"$CLI" policies exam | grep -q $'learner\tnetwork\tnetwork-false\t' || fail "exam learner network"
+if "$CLI" policies nope >/dev/null 2>"$WORKDIR/err-pol"; then
+  fail "unknown policy use case should fail"
+fi
+grep -q 'unknown policy use case' "$WORKDIR/err-pol" || fail "unknown use case message"
 "$CLI" show research | grep -q '^aims	' || fail "show research aims template"
 "$CLI" show research | grep -q '^protocol	' || fail "show research protocol template"
 "$CLI" export --help | grep -q -- '--to' || fail "export --to"
@@ -405,6 +413,19 @@ if "$CLI" install "$T_SLO" --harness education --role materials --docs nope --ye
   fail "unknown doc template should fail"
 fi
 grep -q 'unknown doc template' "$WORKDIR/err-tmpl" || fail "unknown template message"
+
+# shared sandbox presets live outside every harness
+[[ -f "$ROOT/policies/network/network-false.yml" ]] || fail "network-false preset"
+[[ -f "$ROOT/policies/network/network-true.yml" ]] || fail "network-true preset"
+[[ -f "$ROOT/policies/filesystem/filesystem-false.yml" ]] || fail "filesystem-false preset"
+[[ -f "$ROOT/policies/filesystem/filesystem-true.yml" ]] || fail "filesystem-true preset"
+[[ -f "$ROOT/policies/mcp/mcp-false.cedar" ]] || fail "mcp-false preset"
+[[ -f "$ROOT/policies/mcp/mcp-true.cedar" ]] || fail "mcp-true preset"
+grep -q 'network: false' "$ROOT/policies/network/network-false.yml" || fail "network-false flag"
+grep -q 'network: true' "$ROOT/policies/network/network-true.yml" || fail "network-true flag"
+if "$CLI" show education | grep -q '^sbx-policy	'; then
+  fail "sandbox policy must not be an education template"
+fi
 
 # user install: fake HOME, never the real one
 "$CLI" install --help | grep -q -- '--user' || fail "install --user flag"

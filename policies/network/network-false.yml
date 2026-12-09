@@ -1,0 +1,9 @@
+# Reusable preset. Outbound closed. Leave this file unchanged.
+# Docker does not load this file. Transcribe it as a network policy
+# that grants no destination.
+
+id: network-false
+surface: network
+network: false
+approval: false
+rules: []

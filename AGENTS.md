@@ -17,6 +17,7 @@ symkit is a **content + installer** kit, not an application server.
 
 - **Canonical content:** `harnesses/<name>/packages/` (`AGENTS.md`,
   `.agents/{rules,skills,agents}`, `docs/`)
+- **Sandbox policies:** `policies/` (shared presets; not a harness, not a kit)
 - **Engine:** Rust crate (`src/`) + `catalog.yaml`
 - **Front door:** `cli/symkit` shim → `target/debug/symkit`
   (`list`, `show`, `init`, `install`, `adapt`, `export`)
@@ -110,6 +111,7 @@ Requires rustup with **stable** (build/clippy/test) and **nightly**
 | [`core/library/skills/`](core/library/skills/) | Skill bodies; `catalog.yaml` assigns them to roles |
 | [`tests/smoke.sh`](tests/smoke.sh) | Integration gate |
 | [`docs/authoring-a-harness.md`](docs/authoring-a-harness.md) | How to add a harness |
+| [`policies/`](policies/) | Shared sandbox presets (network, filesystem, MCP). Not a kit. |
 
 ## Content rules (harness packages)
 

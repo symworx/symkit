@@ -5,6 +5,7 @@ use std::{
     collections::BTreeMap,
     fs,
     path::{
+        Component,
         Path,
         PathBuf,
     },
@@ -36,6 +37,8 @@ pub struct Catalog {
     /// Old harness id → canonical harness. One tree on disk.
     #[serde(default)]
     pub harness_aliases: BTreeMap<String, HarnessAlias>,
+    #[serde(default)]
+    pub policies: Policies,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -126,6 +129,55 @@ pub struct HarnessAlias {
     #[serde(default)]
     pub deprecated: bool,
 }
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Policies {
+    #[serde(default)]
+    pub presets: BTreeMap<String, PolicyPreset>,
+    #[serde(default)]
+    pub overlays: BTreeMap<String, String>,
+    #[serde(default)]
+    pub use_cases: BTreeMap<String, PolicyUseCase>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct PolicyPreset {
+    #[serde(default)]
+    pub surface: String,
+    #[serde(default)]
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct PolicyUseCase {
+    #[serde(default)]
+    pub description: String,
+    pub learner: PolicyAudience,
+    pub instructor: PolicyAudience,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct PolicyAudience {
+    #[serde(default)]
+    pub network: String,
+    #[serde(default)]
+    pub filesystem: String,
+    #[serde(default)]
+    pub mcp: String,
+    #[serde(default)]
+    pub overlay: Vec<String>,
+}
+
+/// Preset paths a use case assigns to one audience, plus overlay slots.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PolicySelection {
+    pub network: String,
+    pub filesystem: String,
+    pub mcp: String,
+    pub overlay: Vec<String>,
+}
+
+const POLICY_SURFACES: &[&str] = &["network", "filesystem", "mcp"];
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CorePaths {
@@ -268,7 +320,187 @@ impl Catalog {
             return Err(Error::CatalogMissing(path.to_path_buf()));
         }
         let text = fs::read_to_string(path)?;
-        Ok(serde_yaml::from_str(&text)?)
+        let cat: Self = serde_yaml::from_str(&text)?;
+        let kit = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        cat.check_policies(kit)?;
+        Ok(cat)
+    }
+
+    /// Preset files must exist inside the kit. Overlay slots may be absent.
+    pub fn check_policies(&self, kit: &Path) -> Result<()> {
+        for (id, preset) in &self.policies.presets {
+            if !POLICY_SURFACES.contains(&preset.surface.as_str()) {
+                return Err(Error::PolicySurface {
+                    name: id.clone(),
+                    surface: preset.surface.clone(),
+                });
+            }
+            let full = policy_rel(kit, &preset.path)?;
+            if !full.is_file() {
+                return Err(Error::PolicyMissing(preset.path.clone()));
+            }
+        }
+        for (surface, rel) in &self.policies.overlays {
+            if !POLICY_SURFACES.contains(&surface.as_str()) {
+                return Err(Error::PolicySurface {
+                    name: surface.clone(),
+                    surface: surface.clone(),
+                });
+            }
+            policy_rel(kit, rel)?;
+        }
+        for (name, case) in &self.policies.use_cases {
+            self.check_policy_audience(name, "learner", &case.learner)?;
+            self.check_policy_audience(name, "instructor", &case.instructor)?;
+        }
+        Ok(())
+    }
+
+    fn check_policy_audience(&self, use_case: &str, audience: &str, spec: &PolicyAudience) -> Result<()> {
+        for (slot, id) in [
+            ("network", spec.network.as_str()),
+            ("filesystem", spec.filesystem.as_str()),
+            ("mcp", spec.mcp.as_str()),
+        ] {
+            let preset = self
+                .policies
+                .presets
+                .get(id)
+                .ok_or_else(|| Error::UnknownPolicyPreset {
+                    name: id.to_string(),
+                    known: join_keys(&self.policies.presets),
+                })?;
+            if preset.surface != slot {
+                return Err(Error::PolicySlot {
+                    name: id.to_string(),
+                    surface: preset.surface.clone(),
+                    use_case: use_case.to_string(),
+                    audience: audience.to_string(),
+                    slot: slot.to_string(),
+                });
+            }
+        }
+        for name in &spec.overlay {
+            if !self.policies.overlays.contains_key(name) {
+                return Err(Error::PolicyOverlay {
+                    use_case: use_case.to_string(),
+                    audience: audience.to_string(),
+                    name: name.clone(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Paths for one audience of a use case. Names come from the catalog.
+    pub fn policy_selection(&self, use_case: &str, audience: &str) -> Result<PolicySelection> {
+        let case = self
+            .policies
+            .use_cases
+            .get(use_case)
+            .ok_or_else(|| Error::UnknownPolicyUseCase {
+                name: use_case.to_string(),
+                known: join_keys(&self.policies.use_cases),
+            })?;
+        let spec = match audience {
+            "learner" => &case.learner,
+            "instructor" => &case.instructor,
+            other => {
+                return Err(Error::Msg(format!(
+                    "policy audience '{other}' is not learner or instructor"
+                )));
+            }
+        };
+        let path_of = |id: &str| {
+            self.policies
+                .presets
+                .get(id)
+                .map(|preset| preset.path.clone())
+                .ok_or_else(|| Error::UnknownPolicyPreset {
+                    name: id.to_string(),
+                    known: join_keys(&self.policies.presets),
+                })
+        };
+        let mut overlay = Vec::new();
+        for name in &spec.overlay {
+            let rel = self.policies.overlays.get(name).ok_or_else(|| Error::PolicyOverlay {
+                use_case: use_case.to_string(),
+                audience: audience.to_string(),
+                name: name.clone(),
+            })?;
+            overlay.push(rel.clone());
+        }
+        Ok(PolicySelection {
+            network: path_of(&spec.network)?,
+            filesystem: path_of(&spec.filesystem)?,
+            mcp: path_of(&spec.mcp)?,
+            overlay,
+        })
+    }
+
+    pub fn format_policies(&self, only: Option<&str>) -> Result<String> {
+        if let Some(name) = only {
+            let case = self
+                .policies
+                .use_cases
+                .get(name)
+                .ok_or_else(|| Error::UnknownPolicyUseCase {
+                    name: name.to_string(),
+                    known: join_keys(&self.policies.use_cases),
+                })?;
+            return Ok(self.format_one_policy(name, case));
+        }
+        let mut rows = Vec::new();
+        for (id, preset) in &self.policies.presets {
+            rows.push(vec![id.clone(), preset.surface.clone(), preset.path.clone()]);
+        }
+        let mut out = aligned_table(&["PRESET", "SURFACE", "PATH"], &rows);
+        for (name, case) in &self.policies.use_cases {
+            out.push('\n');
+            out.push_str(&self.format_one_policy(name, case));
+        }
+        Ok(out)
+    }
+
+    fn format_one_policy(&self, name: &str, case: &PolicyUseCase) -> String {
+        let mut out = format!("USE_CASE={name}\n");
+        if !case.description.is_empty() {
+            out.push_str(&format!("DESCRIPTION={}\n", case.description));
+        }
+        out.push_str("AUDIENCE\tSURFACE\tPRESET\tPATH\n");
+        for audience in ["learner", "instructor"] {
+            let spec = if audience == "learner" {
+                &case.learner
+            } else {
+                &case.instructor
+            };
+            for (slot, id) in [
+                ("network", spec.network.as_str()),
+                ("filesystem", spec.filesystem.as_str()),
+                ("mcp", spec.mcp.as_str()),
+            ] {
+                let path = self
+                    .policies
+                    .presets
+                    .get(id)
+                    .map(|preset| preset.path.as_str())
+                    .unwrap_or("");
+                out.push_str(&format!("{audience}\t{slot}\t{id}\t{path}\n"));
+            }
+            for overlay_name in &spec.overlay {
+                let path = self
+                    .policies
+                    .overlays
+                    .get(overlay_name)
+                    .map(String::as_str)
+                    .unwrap_or("");
+                out.push_str(&format!("{audience}\toverlay\t{overlay_name}\t{path}\n"));
+            }
+        }
+        out
     }
 
     pub fn canonical_harness<'a>(&'a self, name: &'a str) -> &'a str {
@@ -786,6 +1018,19 @@ fn packages_shipping_agent(kit: &Path, harness: &Harness, name: &str) -> Vec<Str
         .collect()
 }
 
+fn policy_rel(kit: &Path, rel: &str) -> Result<PathBuf> {
+    let path = Path::new(rel);
+    if rel.is_empty() || path.is_absolute() {
+        return Err(Error::PolicyPath(rel.to_string()));
+    }
+    for comp in path.components() {
+        if !matches!(comp, Component::Normal(_)) {
+            return Err(Error::PolicyPath(rel.to_string()));
+        }
+    }
+    Ok(kit.join(path))
+}
+
 fn join_keys<V>(map: &BTreeMap<String, V>) -> String {
     if map.is_empty() {
         "(none)".into()
@@ -1259,5 +1504,100 @@ harnesses:
         assert_eq!(slos.dest_name(), "slos.md");
         let err = cat.doc_template("education", "aims").unwrap_err();
         assert!(err.to_string().contains("unknown doc template"));
+    }
+
+    #[test]
+    fn coursework_and_exam_select_presets() {
+        let cat = load_repo();
+        let lab = cat.policy_selection("coursework", "learner").unwrap();
+        assert_eq!(lab.network, "policies/network/network-true.yml");
+        assert_eq!(lab.filesystem, "policies/filesystem/filesystem-true.yml");
+        assert_eq!(lab.mcp, "policies/mcp/mcp-false.cedar");
+        assert_eq!(
+            lab.overlay,
+            [
+                "policies/network/network.tmp.yml",
+                "policies/filesystem/filesystem.tmp.yml"
+            ]
+        );
+        let exam = cat.policy_selection("exam", "learner").unwrap();
+        assert_eq!(exam.network, "policies/network/network-false.yml");
+        assert_eq!(exam.filesystem, "policies/filesystem/filesystem-false.yml");
+        assert_eq!(exam.mcp, "policies/mcp/mcp-false.cedar");
+        assert!(exam.overlay.is_empty());
+        let staff = cat.policy_selection("exam", "instructor").unwrap();
+        assert_eq!(staff, exam);
+    }
+
+    #[test]
+    fn policy_use_case_rejects_unknown_preset_missing_file_and_escape() {
+        let dir = std::env::temp_dir().join(format!("symkit-policy-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("policies/network")).unwrap();
+        fs::write(dir.join("policies/network/network-false.yml"), "id: network-false\n").unwrap();
+
+        let unknown = policy_catalog(
+            &dir,
+            r#"
+presets:
+  network-false:
+    surface: network
+    path: policies/network/network-false.yml
+use_cases:
+  exam:
+    learner:
+      network: missing
+      filesystem: network-false
+      mcp: network-false
+    instructor:
+      network: network-false
+      filesystem: network-false
+      mcp: network-false
+"#,
+        );
+        let err = unknown.check_policies(&dir).unwrap_err();
+        assert!(err.to_string().contains("unknown policy preset"));
+
+        let missing = policy_catalog(
+            &dir,
+            r#"
+presets:
+  network-false:
+    surface: network
+    path: policies/network/absent.yml
+"#,
+        );
+        let err = missing.check_policies(&dir).unwrap_err();
+        assert!(err.to_string().contains("policy file missing"));
+
+        let escape = policy_catalog(
+            &dir,
+            r#"
+presets:
+  network-false:
+    surface: network
+    path: ../network-false.yml
+"#,
+        );
+        let err = escape.check_policies(&dir).unwrap_err();
+        assert!(err.to_string().contains("must stay inside the kit"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn policy_catalog(_kit: &Path, body: &str) -> Catalog {
+        // The fixture is written at column 0. Nest it under `policies:`.
+        let nested: String = body
+            .lines()
+            .filter(|line| !line.is_empty())
+            .map(|line| format!("  {line}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let yaml = format!("version: 4\npolicies:\n{nested}\n");
+        let cat: Catalog = serde_yaml::from_str(&yaml).unwrap();
+        assert!(
+            !cat.policies.presets.is_empty(),
+            "test yaml did not nest under policies:\n{yaml}"
+        );
+        cat
     }
 }

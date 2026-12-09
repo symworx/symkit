@@ -5,6 +5,8 @@
 
 # Local / generated
 /target/
+policies/**/*.tmp.yml
+policies/**/*.tmp.cedar
 .venv/
 __pycache__/
 *.pyc

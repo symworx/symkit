@@ -1,0 +1,26 @@
+# Local overlay. Gitignored. Write this course's hosts here.
+# Leave network-false.yml and network-true.yml unchanged.
+# network: true does not allow every host. Until a host is written
+# here, this file grants nothing.
+
+id: network-local
+surface: network
+network: true
+approval: false
+rules: []
+# - name: model-api
+#   decision: allow
+#   type: all-traffic
+#   protocol: tcp
+#   destinations: []
+#   why: ""
+#
+# Read-only HTTP:
+# - name: lab-handout
+#   decision: allow
+#   type: http
+#   destinations: []
+#   methods: [GET, HEAD]
+#   why: ""
+#
+# decision: deny wins over allow.
