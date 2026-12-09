@@ -1,5 +1,6 @@
-# Reusable preset. The course writes the one lab path it mounts.
-# filesystem: true does not allow ~/**. The list starts empty.
+# Reusable preset. Leave this file unchanged.
+# filesystem: true does not allow ~/**. The list stays empty.
+# Docker does not load this file. The lab path goes in filesystem.tmp.yml.
 # A rule decides whether a host path may be mounted. It does not apply
 # inside the mount. A writable mount needs both read and write.
 # Put answer keys outside the allowed path. Checked at sandbox creation.

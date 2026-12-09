@@ -23,6 +23,8 @@ use crate::error::{
 static EMBEDDED_CATALOG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/catalog.yaml"));
 static EMBEDDED_CORE: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/core");
 static EMBEDDED_HARNESSES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/harnesses");
+/// Shared presets only. `build.rs` omits gitignored `*.tmp` overlays.
+static EMBEDDED_POLICIES: Dir<'_> = include_dir!("$OUT_DIR/policies");
 
 /// A checkout is a kit root when it has catalog.yaml and harnesses/.
 pub fn is_kit_root(dir: &Path) -> bool {
@@ -63,7 +65,7 @@ pub fn find_kit_root() -> Result<PathBuf> {
     ensure_embedded_kit()
 }
 
-/// Data dir /symkit/<crate version>/ with catalog.yaml, core/, harnesses/.
+/// Data dir /symkit/<crate version>/ with catalog.yaml, core/, harnesses/, policies/.
 pub fn embedded_kit_dir() -> PathBuf {
     data_dir().join(env!("CARGO_PKG_VERSION"))
 }
@@ -104,6 +106,11 @@ fn extract_embedded_kit(dest: &Path) -> Result<()> {
     fs::create_dir_all(dest)?;
     EMBEDDED_CORE.extract(dest.join("core"))?;
     EMBEDDED_HARNESSES.extract(dest.join("harnesses"))?;
+    // policies/ has files at its root. include_dir creates parent dirs
+    // only for directory entries, so the root must exist before extract.
+    let policies = dest.join("policies");
+    fs::create_dir_all(&policies)?;
+    EMBEDDED_POLICIES.extract(&policies)?;
     fs::write(dest.join("catalog.yaml"), EMBEDDED_CATALOG)?;
     Ok(())
 }
@@ -121,5 +128,19 @@ mod tests {
         assert!(dir.path().join("harnesses/education").is_dir());
         let cat = fs::read_to_string(dir.path().join("catalog.yaml")).unwrap();
         assert!(cat.contains("name: symkit"));
+        let policies = dir.path().join("policies");
+        assert!(policies.join("network/network-false.yml").is_file());
+        assert!(policies.join("filesystem/filesystem-true.yml").is_file());
+        assert!(policies.join("mcp/mcp-false.cedar").is_file());
+        assert_no_tmp_overlay(&policies);
+        crate::catalog::Catalog::load(dir.path().join("catalog.yaml")).expect("embedded catalog loads");
+    }
+
+    fn assert_no_tmp_overlay(dir: &Path) {
+        for entry in walkdir::WalkDir::new(dir) {
+            let entry = entry.unwrap();
+            let name = entry.file_name().to_string_lossy();
+            assert!(!name.contains(".tmp."), "local policy overlay was embedded: {name}");
+        }
     }
 }

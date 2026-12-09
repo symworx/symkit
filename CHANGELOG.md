@@ -13,11 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Shared sandbox presets in `policies/` (`network-false` /
   `network-true`, and the same pair for filesystem and MCP). They are
-  not a harness and not a kit. Course hosts and paths go in the
-  gitignored `*.tmp.yml` and `*.tmp.cedar` file beside the preset.
+  a checklist, not a harness, a kit, or a Docker policy document.
+  Release binaries embed `policies/` with the catalog. Course hosts
+  and paths go in the gitignored `*.tmp.yml` and `*.tmp.cedar` file
+  beside the preset, and those overlays are not embedded.
 - `catalog.yaml` `policies.use_cases` names learner and instructor
   combinations (`coursework`, `exam`, `coursework-mcp`). `symkit
-  policies` prints them. It does not copy or apply the files.
+  policies` prints them. An admin transcribes the chosen row into
+  Docker Home. symkit does not copy or apply the files.
 
 ## [0.5.1] - 2026-12-04
 

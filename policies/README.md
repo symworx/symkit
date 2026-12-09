@@ -8,9 +8,11 @@ These files are not kits. `sbx create --kit` installs skills and tools.
 It does not take a policy file, and a policy does not need a path under
 `~/.symkit/sbx/kits/`.
 
-An organization admin applies the chosen files in Docker Home or the
-Governance API. One applied policy covers the sandboxes in that team.
-symkit does not call `sbx` and does not apply these files.
+These files are a checklist. Docker does not load them. An organization
+admin transcribes the choice into Docker Home or the Governance API:
+which surface is closed, and which hosts, paths, and servers the tmp
+overlay names. One applied policy covers the sandboxes in that team.
+symkit does not call `sbx`.
 
 ## Pick one file per surface
 
@@ -39,7 +41,9 @@ catalog.
 
 `false` allows nothing on that surface. Leave that file as it is.
 
-`true` is the empty pattern. Leave that file as it is too.
+`true` is the empty pattern. Leave that file as it is too. The
+commented examples in a `true` file show the shape. They are not a
+destination list.
 
 Write this course's hosts, paths, and servers in the `*.tmp.yml` or
 `*.tmp.cedar` file next to the preset. Those files are gitignored.

@@ -68,7 +68,7 @@ HOW TO GET THE BINARY
                            # compile from crates.io (needs Rust)
   ./cli/symkit …           # from a clone; uses that checkout
 
-  Release binaries and cargo install both embed catalog + harnesses;
+  Release binaries and cargo install both embed catalog, harnesses, and policies/;
   first run extracts them to $XDG_DATA_HOME/symkit/<version>/ (or
   %LOCALAPPDATA%\\symkit\\<version> on Windows). Running from inside a
   checkout uses the files on disk, not the embed. Set SYMKIT_ROOT to
@@ -98,7 +98,8 @@ PRIMARY FLOW
   --docs <id> copies a catalogued faculty-owned blank into docs/ or
   documents/ (detected; --docs-root if both exist). Copy-if-missing unless
   --force. symkit show <harness> lists ids. Sandbox policy presets live
-  in policies/ and are not a harness or a --docs copy.
+  in policies/. They are a checklist an admin transcribes, not a
+  harness, a kit, or a --docs copy.
 
 ADAPTERS
   Canonical trees are AGENTS-SYMKIT.md + .agents/ (+ docs/). AGENTS.md

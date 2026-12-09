@@ -1,7 +1,7 @@
-# Reusable preset. The course writes the destinations it actually uses.
-# network: true does not allow every host. The list starts empty.
-# Apply as an organization network policy. Until a host is written here,
-# this file grants nothing.
+# Reusable preset. Leave this file unchanged.
+# network: true does not allow every host. The list stays empty.
+# Docker does not load this file. Transcribe it as a network policy
+# that grants nothing until the course names a host in network.tmp.yml.
 
 id: network-true
 surface: network

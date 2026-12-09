@@ -1,5 +1,6 @@
-// Reusable preset. The course may name one remote server.
+// Reusable preset. Leave this file unchanged.
 // mcp: true does not open the gateway. There is no permit in this file.
+// Docker does not load this file. Name the server in mcp.tmp.cedar.
 // Do not add: permit (principal, action, resource);
 //
 // A server this course names needs a permit for register that matches
