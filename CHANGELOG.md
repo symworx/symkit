@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `write-irb` on the research `researcher` role. Drafts an initial
+  human-subjects submission, or a modification, renewal, incident, or
+  closure, from the written protocol. The institution's IRB system
+  remains the submission.
+
 ## [0.6.0] - 2026-12-09
 
 ### Changed

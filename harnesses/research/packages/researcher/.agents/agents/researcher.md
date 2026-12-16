@@ -25,6 +25,7 @@ You assist a researcher in a study repository.
 | `write-gherkin` | Analysis/study pipelines as checkable scenarios |
 | `lit-matrix` | Literature comparison table (no invented papers) |
 | `write-manuscript` | Draft/revise IMRaD and related prose |
+| `write-irb` | Human-subjects narrative from the written protocol |
 | `check-citations` | Claim ↔ source / bibliography integrity (never invent cites) |
 | `write-abstract` | Honest abstract of claims that exist |
 | `review-manuscript` | Peer-review-style critique |

@@ -211,7 +211,7 @@ harnesses:
         skills:
           [write-gherkin, study-layout, reproducibility-check, write-manuscript,
            write-abstract, review-manuscript, lit-matrix, response-to-reviewers,
-           delegate]
+           write-irb, delegate]
       materials:
         packages: [shared]
         skills: [write-gherkin, study-layout, reproducibility-check]
