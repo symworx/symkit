@@ -1076,6 +1076,7 @@ mod tests {
         assert_eq!(r.may_spawn, ["reviewer"]);
         assert!(r.skills.contains(&"write-gherkin".into()));
         assert!(r.skills.contains(&"write-manuscript".into()));
+        assert!(r.skills.contains(&"write-irb".into()));
         assert!(r.skills.contains(&"review-manuscript".into()));
         assert!(r.skills.contains(&"delegate".into()));
         assert!(r.skills.contains(&"reproducibility-check".into()));
@@ -1086,6 +1087,7 @@ mod tests {
         assert_eq!(materials.packages, ["shared"]);
         assert!(materials.may_spawn.is_empty());
         assert!(!materials.skills.contains(&"delegate".into()));
+        assert!(!materials.skills.contains(&"write-irb".into()));
         assert_eq!(materials.prune.agents, ["researcher", "reviewer"]);
     }
 

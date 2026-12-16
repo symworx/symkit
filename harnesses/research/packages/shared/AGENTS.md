@@ -56,6 +56,7 @@ Typical names when you are starting empty:
 - `study-layout` — propose or check folder conventions
 - `reproducibility-check` — env lock, how-to-run, artifact paths (`repro-check` is a deprecated alias)
 - `write-gherkin` — pipeline specs as observables
+- `write-irb` — human-subjects draft from the protocol; the IRB system is the submission
 - `check-citations` — claim ↔ source integrity; never invent papers or DOIs
 - manuscript suite when assigned: `lit-matrix`, `write-manuscript`,
   `write-abstract`, `review-manuscript`, `response-to-reviewers`
