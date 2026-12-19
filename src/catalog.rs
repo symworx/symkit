@@ -1437,25 +1437,25 @@ harnesses:
     }
 
     #[test]
-    fn resolve_holiday_and_home_keep_one_voice() {
+    fn resolve_characters_and_household_keep_one_voice() {
         let cat = load_repo();
-        let santa = cat.resolve("holiday", Some("santa"), &[]).unwrap();
+        let santa = cat.resolve("characters", Some("santa"), &[]).unwrap();
         assert_eq!(santa.packages, ["shared", "santa"]);
         assert!(santa.may_spawn.is_empty());
         assert_eq!(santa.skills, ["check-citations"]);
         assert_eq!(santa.prune.agents, ["head-elf", "easter-bunny", "tooth-fairy"]);
-        let materials = cat.resolve("holiday", Some("materials"), &[]).unwrap();
+        let materials = cat.resolve("characters", Some("materials"), &[]).unwrap();
         assert_eq!(materials.packages, ["shared"]);
         assert_eq!(
             materials.prune.agents,
             ["santa", "head-elf", "easter-bunny", "tooth-fairy"]
         );
-        let story = cat.resolve("home", Some("storyteller"), &[]).unwrap();
+        let story = cat.resolve("household", Some("storyteller"), &[]).unwrap();
         assert_eq!(story.packages, ["shared", "storyteller"]);
         assert_eq!(story.prune.agents, ["au-pair", "mr-fix-it"]);
-        assert!(cat.resolve("holiday", Some("tooth-faiy"), &[]).is_err());
-        assert!(cat.format_list().contains("holiday"));
-        assert!(cat.format_list().contains("home"));
+        assert!(cat.resolve("characters", Some("tooth-faiy"), &[]).is_err());
+        assert!(cat.format_list().contains("characters"));
+        assert!(cat.format_list().contains("household"));
         cat.check_spawn_agents(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
     }
 

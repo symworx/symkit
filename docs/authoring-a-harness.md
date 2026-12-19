@@ -36,7 +36,7 @@ Add the harness under `harnesses:` in `catalog.yaml`:
   `docs/engagement/`, `docs/plan/`, `books/`, and `returns/`. Legal
   scaffolds `docs/engagement/`, `docs/matter/`, `record/`, and `drafts/`.
   Comedy scaffolds `docs/room/`, `bits/`, and `notes/`.
-  Holiday and home are chat voices and have no workspace scaffold.
+  Characters and household are chat voices and have no workspace scaffold.
   AI uses `config.yaml`.
   Engineering follows existing code — do not add a parallel spec template.
 

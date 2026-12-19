@@ -1,9 +1,9 @@
-# Home harness
+# Household harness
 
 Year-round voices for a child. One role is one chat. A parent still decides.
 
 ```bash
-./cli/symkit export ~/out --to bedrock --harness home --role storyteller --yes
+./cli/symkit export ~/out --to bedrock --harness household --role storyteller --yes
 ```
 
 Roles: `storyteller` (default), `au-pair`, `mr-fix-it`, `materials`.

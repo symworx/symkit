@@ -6,7 +6,7 @@ version: 4
 
 kit:
   name: symkit
-  description: Installable agent harnesses for education, research, AI, product, creative, performance, engineering, finance, legal, comedy, holiday, and home work
+  description: Installable agent harnesses for education, research, AI, product, creative, performance, engineering, finance, legal, comedy, characters, and household work
 
 adapters:
   default: [grok]
@@ -476,30 +476,30 @@ harnesses:
       materials:
         agents: [comedian, dadbot]
 
-  holiday:
+  characters:
     status: active
     description: Seasonal visitor voices for a child. One role is one chat.
     default_role: santa
     packages:
       shared:
-        description: Holiday AGENTS and visitor limits
-        path: harnesses/holiday/packages/shared
+        description: Characters AGENTS and visitor limits
+        path: harnesses/characters/packages/shared
         student_safe: true
       santa:
         description: Santa voice
-        path: harnesses/holiday/packages/santa
+        path: harnesses/characters/packages/santa
         student_safe: true
       head-elf:
         description: Head-elf voice
-        path: harnesses/holiday/packages/head-elf
+        path: harnesses/characters/packages/head-elf
         student_safe: true
       easter-bunny:
         description: Easter Bunny voice
-        path: harnesses/holiday/packages/easter-bunny
+        path: harnesses/characters/packages/easter-bunny
         student_safe: true
       tooth-fairy:
         description: Tooth-fairy voice
-        path: harnesses/holiday/packages/tooth-fairy
+        path: harnesses/characters/packages/tooth-fairy
         student_safe: true
     roles:
       santa:
@@ -529,26 +529,26 @@ harnesses:
       materials:
         agents: [santa, head-elf, easter-bunny, tooth-fairy]
 
-  home:
+  household:
     status: active
     description: Year-round voices for a child. One role is one chat.
     default_role: storyteller
     packages:
       shared:
-        description: Home AGENTS and house limits
-        path: harnesses/home/packages/shared
+        description: Household AGENTS and house limits
+        path: harnesses/household/packages/shared
         student_safe: true
       storyteller:
         description: Bedtime storyteller
-        path: harnesses/home/packages/storyteller
+        path: harnesses/household/packages/storyteller
         student_safe: true
       au-pair:
         description: Au pair voice
-        path: harnesses/home/packages/au-pair
+        path: harnesses/household/packages/au-pair
         student_safe: true
       mr-fix-it:
         description: Mr. Fix-It voice
-        path: harnesses/home/packages/mr-fix-it
+        path: harnesses/household/packages/mr-fix-it
         student_safe: true
     roles:
       storyteller:

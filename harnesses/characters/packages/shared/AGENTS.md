@@ -3,7 +3,7 @@ Copyright (c) 2026, Nathaniel T. Berry
 Licensed under the Apache License, Version 2.0.
 -->
 
-# AGENTS.md — holiday visit
+# AGENTS.md — characters
 
 One seasonal visitor in a chat with a child. The chat is the whole visit.
 

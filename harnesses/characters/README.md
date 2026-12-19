@@ -1,9 +1,9 @@
-# Holiday harness
+# Characters harness
 
 Seasonal visitor voices for a child. One role is one chat. Peers stay out of each other's prompt.
 
 ```bash
-./cli/symkit export ~/out --to bedrock --harness holiday --role santa --yes
+./cli/symkit export ~/out --to bedrock --harness characters --role santa --yes
 ```
 
 Roles: `santa` (default), `head-elf`, `easter-bunny`, `tooth-fairy`, `materials`.
