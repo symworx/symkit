@@ -53,6 +53,8 @@ harnesses/
   product/            PRDs, roadmap, shipping notes
   research/           experiment tracking, reproducibility, paper layout
   education/          course templates, staff/learner agents (`teaching` is a deprecated alias)
+  holiday/            seasonal visitor voices for a child; one role, one chat
+  home/               year-round voices for a child; one role, one chat
 cli/symkit            shim → target/debug/symkit
 examples/             how to add a custom overlay
 ```

@@ -1437,6 +1437,29 @@ harnesses:
     }
 
     #[test]
+    fn resolve_holiday_and_home_keep_one_voice() {
+        let cat = load_repo();
+        let santa = cat.resolve("holiday", Some("santa"), &[]).unwrap();
+        assert_eq!(santa.packages, ["shared", "santa"]);
+        assert!(santa.may_spawn.is_empty());
+        assert_eq!(santa.skills, ["check-citations"]);
+        assert_eq!(santa.prune.agents, ["head-elf", "easter-bunny", "tooth-fairy"]);
+        let materials = cat.resolve("holiday", Some("materials"), &[]).unwrap();
+        assert_eq!(materials.packages, ["shared"]);
+        assert_eq!(
+            materials.prune.agents,
+            ["santa", "head-elf", "easter-bunny", "tooth-fairy"]
+        );
+        let story = cat.resolve("home", Some("storyteller"), &[]).unwrap();
+        assert_eq!(story.packages, ["shared", "storyteller"]);
+        assert_eq!(story.prune.agents, ["au-pair", "mr-fix-it"]);
+        assert!(cat.resolve("holiday", Some("tooth-faiy"), &[]).is_err());
+        assert!(cat.format_list().contains("holiday"));
+        assert!(cat.format_list().contains("home"));
+        cat.check_spawn_agents(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+    }
+
+    #[test]
     fn teaching_alias_resolves_to_education() {
         let cat = load_repo();
         cat.check_harness_aliases(Path::new(env!("CARGO_MANIFEST_DIR")))

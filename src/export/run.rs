@@ -644,6 +644,30 @@ mod tests {
         assert_eq!(coach["harnessName"], "performance_coach");
         let advisor = parse_yaml(&req.dest.join("bedrock/finance/financial-advisor/harness.yaml"));
         assert_eq!(advisor["harnessName"], "finance_financial_advisor");
+        assert!(req.dest.join("bedrock/holiday/santa/system-prompt.md").is_file());
+        assert!(req.dest.join("bedrock/home/storyteller/system-prompt.md").is_file());
+    }
+
+    #[test]
+    fn holiday_santa_prompt_is_one_voice() {
+        let (root, catalog) = fixture();
+        let dest = tempfile::tempdir().unwrap();
+        let mut req = request(&root, &catalog, dest.path().join("out"));
+        req.harness = Some("holiday".into());
+        req.role = Some("santa".into());
+        run(&req).unwrap();
+
+        let dir = req.dest.join("bedrock/holiday/santa");
+        let yaml = parse_yaml(&dir.join("harness.yaml"));
+        assert_eq!(yaml["harnessName"], "holiday_santa");
+        let prompt = fs::read_to_string(dir.join("system-prompt.md")).unwrap();
+        assert!(prompt.contains("# Santa"));
+        assert!(prompt.contains("### visitor"));
+        assert!(!prompt.contains("# Easter bunny"));
+        assert!(!prompt.contains("# Head elf"));
+        assert!(!prompt.contains("# Tooth fairy"));
+        assert!(!prompt.contains("# Au pair"));
+        assert!(dir.join("skills/check-citations/SKILL.md").is_file());
     }
 
     #[test]

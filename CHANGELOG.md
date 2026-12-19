@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Holiday and home harnesses. One role is one chat for a child:
+  `santa`, `head-elf`, `easter-bunny`, `tooth-fairy`, and `storyteller`,
+  `au-pair`, `mr-fix-it`. Each role installs shared limits plus that
+  voice, and prunes the peers. `materials` is the limits with no
+  character. No workspace scaffold. `check-citations` still copies,
+  because it is always-on; leave it unattached when you deploy.
 - `write-irb` on the research `researcher` role. Drafts an initial
   human-subjects submission, or a modification, renewal, incident, or
   closure, from the written protocol. The institution's IRB system
