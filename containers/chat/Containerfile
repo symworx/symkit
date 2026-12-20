@@ -1,0 +1,23 @@
+# Local chat for one symkit persona. The image does not contain model
+# weights. chat.sh pulls $OLLAMA_MODEL into the Ollama data dir on first
+# start. Mount one exported system prompt at /prompt.md, read-only.
+#
+#   ./containers/chat/run characters santa
+#   ./containers/chat/run household storyteller
+#
+# Override the base image or the model without editing this file:
+#   podman build --build-arg OLLAMA_IMAGE=ollama/ollama:0.40.24 \
+#     -t symkit-chat -f containers/chat/Containerfile containers/chat
+#   OLLAMA_MODEL=qwen3.5:4b ./containers/chat/run characters santa
+
+ARG OLLAMA_IMAGE=ollama/ollama:0.40.24
+FROM ${OLLAMA_IMAGE}
+
+ENV OLLAMA_MODEL=nemotron-3.5-bolt:e2b \
+    OLLAMA_HOST=127.0.0.1:11434 \
+    PROMPT_FILE=/prompt.md
+
+COPY chat.sh /usr/local/bin/symkit-chat
+RUN chmod 0755 /usr/local/bin/symkit-chat
+
+ENTRYPOINT ["/usr/local/bin/symkit-chat"]

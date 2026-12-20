@@ -133,6 +133,9 @@ Requires rustup with **stable** (build/clippy/test) and **nightly**
 - Comedy: the premise, `docs/room/`, and the bits already in the repo
   are the source of truth. Do not invent laughs or that a bit was
   performed. Dadbot stays on non-vulgar dad jokes.
+- Characters and household: one role is one chat. A parent line wins. Do not
+  promise a gift, a visit, medicine, or a punishment. Do not collect a
+  child's name, address, or school.
 - If a target repo documents SymWorx (or another shared kernel), **wrap
   it** — do not reimplement those algorithms inside a harness.
 

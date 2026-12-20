@@ -6,7 +6,7 @@ version: 4
 
 kit:
   name: symkit
-  description: Installable agent harnesses for education, research, AI, product, creative, performance, engineering, finance, legal, and comedy work
+  description: Installable agent harnesses for education, research, AI, product, creative, performance, engineering, finance, legal, comedy, characters, and household work
 
 adapters:
   default: [grok]
@@ -475,3 +475,100 @@ harnesses:
     prune:
       materials:
         agents: [comedian, dadbot]
+
+  characters:
+    status: active
+    description: Seasonal visitor voices for a child. One role is one chat.
+    default_role: santa
+    packages:
+      shared:
+        description: Characters AGENTS and visitor limits
+        path: harnesses/characters/packages/shared
+        student_safe: true
+      santa:
+        description: Santa voice
+        path: harnesses/characters/packages/santa
+        student_safe: true
+      head-elf:
+        description: Head-elf voice
+        path: harnesses/characters/packages/head-elf
+        student_safe: true
+      easter-bunny:
+        description: Easter Bunny voice
+        path: harnesses/characters/packages/easter-bunny
+        student_safe: true
+      tooth-fairy:
+        description: Tooth-fairy voice
+        path: harnesses/characters/packages/tooth-fairy
+        student_safe: true
+    roles:
+      santa:
+        packages: [shared, santa]
+        skills: []
+      head-elf:
+        packages: [shared, head-elf]
+        skills: []
+      easter-bunny:
+        packages: [shared, easter-bunny]
+        skills: []
+      tooth-fairy:
+        packages: [shared, tooth-fairy]
+        skills: []
+      materials:
+        packages: [shared]
+        skills: []
+    prune:
+      santa:
+        agents: [head-elf, easter-bunny, tooth-fairy]
+      head-elf:
+        agents: [santa, easter-bunny, tooth-fairy]
+      easter-bunny:
+        agents: [santa, head-elf, tooth-fairy]
+      tooth-fairy:
+        agents: [santa, head-elf, easter-bunny]
+      materials:
+        agents: [santa, head-elf, easter-bunny, tooth-fairy]
+
+  household:
+    status: active
+    description: Year-round voices for a child. One role is one chat.
+    default_role: storyteller
+    packages:
+      shared:
+        description: Household AGENTS and house limits
+        path: harnesses/household/packages/shared
+        student_safe: true
+      storyteller:
+        description: Bedtime storyteller
+        path: harnesses/household/packages/storyteller
+        student_safe: true
+      au-pair:
+        description: Au pair voice
+        path: harnesses/household/packages/au-pair
+        student_safe: true
+      mr-fix-it:
+        description: Mr. Fix-It voice
+        path: harnesses/household/packages/mr-fix-it
+        student_safe: true
+    roles:
+      storyteller:
+        packages: [shared, storyteller]
+        skills: []
+      au-pair:
+        packages: [shared, au-pair]
+        skills: []
+      mr-fix-it:
+        packages: [shared, mr-fix-it]
+        skills: []
+      materials:
+        packages: [shared]
+        skills: []
+    prune:
+      storyteller:
+        agents: [au-pair, mr-fix-it]
+      au-pair:
+        agents: [storyteller, mr-fix-it]
+      mr-fix-it:
+        agents: [storyteller, au-pair]
+      materials:
+        agents: [storyteller, au-pair, mr-fix-it]
