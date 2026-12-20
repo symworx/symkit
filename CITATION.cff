@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "symkit"
+version: "0.6.0"
+date-released: "2026-12-09"
+abstract: "Installable agent harnesses for education, research, AI, product, and engineering work."
+authors:
+  - family-names: "Berry"
+    given-names: "Nathaniel T."
+license: Apache-2.0
+repository-code: "https://github.com/symworx/symkit"
+url: "https://github.com/symworx/symkit"
