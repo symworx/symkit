@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+## [0.6.1] - 2026-12-20
+
+### Changed
+
+### Added
+
 - `containers/chat/` runs one exported persona in a local Ollama
   container (`nemotron-3.5-bolt:e2b` by default). Weights stay in the
   `symkit-ollama` volume. The image does not contain them, and the
