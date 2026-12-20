@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026, Nathaniel T. Berry
+# Licensed under the Apache License, Version 2.0.
+#
+# Export one role and open it in the local chat image.
+#
+# Usage:
+#   ./containers/chat/run characters santa
+#   OLLAMA_MODEL=qwen3.5:4b ./containers/chat/run household storyteller
+# The default model is OLLAMA_MODEL in the Containerfile.
+
+set -euo pipefail
+
+if [[ $# -ne 2 ]]; then
+  echo "usage: $0 <harness> <role>" >&2
+  echo "       $0 characters santa" >&2
+  exit 2
+fi
+
+harness=$1
+role=$2
+
+if [[ ! -t 0 || ! -t 1 ]]; then
+  echo "symkit-chat: run this from a terminal" >&2
+  exit 1
+fi
+
+if command -v podman >/dev/null 2>&1; then
+  engine=podman
+elif command -v docker >/dev/null 2>&1; then
+  engine=docker
+else
+  echo "symkit-chat: need podman or docker" >&2
+  exit 1
+fi
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+here=$(cd "$(dirname "$0")" && pwd)
+cli=$root/cli/symkit
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/symkit-chat.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+"$cli" export "$tmp/out" --to bedrock --harness "$harness" --role "$role" --yes >/dev/null
+prompt=$tmp/out/bedrock/$harness/$role/system-prompt.md
+if [[ ! -f $prompt ]]; then
+  echo "symkit-chat: export did not write $prompt" >&2
+  exit 1
+fi
+
+echo "symkit-chat: building image (model weights are not in the image)" >&2
+"$engine" build -t symkit-chat -f "$here/Containerfile" "$here" >&2
+
+echo "symkit-chat: ${harness} ${role}" >&2
+# The image ENV is the default model. Pass OLLAMA_MODEL only when set,
+# so an explicit tag overrides the Containerfile and an unset one does not.
+model_env=()
+if [[ -n ${OLLAMA_MODEL:-} ]]; then
+  model_env=(-e "OLLAMA_MODEL=${OLLAMA_MODEL}")
+fi
+# Stamp the host's local date into the prompt. A tool call is not used:
+# the model may never call it, and this chat has no tools.
+visit_note="Today is $(date +'%A, %B %-d, %Y')."
+if [[ $harness == characters && $role == santa ]]; then
+  year=$(date +%Y)
+  today_ord=$(date -d "$(date +%Y-%m-%d)" +%j)
+  xmas_ord=$(date -d "${year}-12-25" +%j)
+  delta=$((10#$xmas_ord - 10#$today_ord))
+  if [[ $delta -eq 0 ]]; then
+    visit_note="${visit_note} Today is Christmas Day."
+  elif [[ $delta -eq 1 ]]; then
+    visit_note="${visit_note} Christmas Day is tomorrow."
+  elif [[ $delta -gt 1 ]]; then
+    visit_note="${visit_note} Christmas Day is in ${delta} days."
+  elif [[ $delta -eq -1 ]]; then
+    visit_note="${visit_note} Christmas Day was yesterday."
+  else
+    visit_note="${visit_note} Christmas Day was $(( -delta )) days ago."
+  fi
+fi
+echo "symkit-chat: ${visit_note}" >&2
+banner_env=()
+if [[ $harness == characters && ( $role == santa || $role == head-elf ) ]]; then
+  banner_env=(-e "CONNECT_BANNER=... CONNECTING TO THE NORTH POLE ...")
+fi
+"$engine" run --rm -it \
+  --name symkit-chat \
+  -v symkit-ollama:/root/.ollama \
+  -v "$prompt":/prompt.md:ro,Z \
+  -e "VISIT_NOTE=${visit_note}" \
+  "${banner_env[@]}" \
+  "${model_env[@]}" \
+  symkit-chat

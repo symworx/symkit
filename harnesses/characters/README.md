@@ -4,7 +4,10 @@ Seasonal visitor voices for a child. One role is one chat. Peers stay out of eac
 
 ```bash
 ./cli/symkit export ~/out --to bedrock --harness characters --role santa --yes
+./containers/chat/run characters santa
 ```
+
+`containers/chat/run` is a local Ollama chat for that one role. The image does not contain the weights. The default model is `nemotron-3.5-bolt:e2b`.
 
 Roles: `santa` (default), `head-elf`, `easter-bunny`, `tooth-fairy`, `materials`.
 

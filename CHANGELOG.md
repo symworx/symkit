@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `containers/chat/` runs one exported persona in a local Ollama
+  container (`nemotron-3.5-bolt:e2b` by default). Weights stay in the
+  `symkit-ollama` volume. The image does not contain them, and the
+  API port is not published.
+  `./containers/chat/run characters santa`
 - Characters and household harnesses. One role is one chat for a child:
   `santa`, `head-elf`, `easter-bunny`, `tooth-fairy`, and `storyteller`,
   `au-pair`, `mr-fix-it`. Each role installs shared limits plus that

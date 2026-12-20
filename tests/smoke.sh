@@ -647,5 +647,14 @@ if "$CLI" export "$WORKDIR/export-need-yes" --to bedrock --harness education --r
 fi
 grep -q -- '--yes' "$WORKDIR/need-yes" || fail "export need-yes message"
 
+bash -n "$ROOT/containers/chat/run"
+sh -n "$ROOT/containers/chat/chat.sh"
+grep -q 'OLLAMA_MODEL=nemotron-3.5-bolt:e2b' "$ROOT/containers/chat/Containerfile" || fail "chat image default model"
+grep -q 'PROMPT_FILE=/prompt.md' "$ROOT/containers/chat/Containerfile" || fail "chat image prompt mount"
+if "$ROOT/containers/chat/run" >/dev/null 2>"$WORKDIR/chat-usage"; then
+  fail "chat run without a role must fail"
+fi
+grep -q 'usage:' "$WORKDIR/chat-usage" || fail "chat run usage"
+
 pass "all smoke checks"
 echo "WORKDIR was $WORKDIR (removed)"
