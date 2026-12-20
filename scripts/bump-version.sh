@@ -10,7 +10,8 @@
 # Updates (only these sites):
 #   1. [package] version in Cargo.toml
 #   2. Cargo.lock entry for name = "symkit"
-#   3. Optional CHANGELOG.md stub (--changelog)
+#   3. version and date-released in CITATION.cff
+#   4. Optional CHANGELOG.md stub (--changelog)
 #
 # Usage:
 #   ./scripts/bump-version.sh              # print current version + check
@@ -46,7 +47,7 @@ ACTION=""
 EXPLICIT=""
 
 usage() {
-  sed -n '4,32p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -105,6 +106,51 @@ read_lock_version() {
     }
     hit && $0 ~ /^\[\[/ { exit }
   ' Cargo.lock
+}
+
+read_citation_field() {
+  local key="$1"
+  [[ -f CITATION.cff ]] || return 0
+  awk -v key="$key" '
+    $0 ~ "^" key ":[[:space:]]" {
+      if (match($0, /"[^"]+"/)) {
+        print substr($0, RSTART+1, RLENGTH-2)
+        exit
+      }
+    }
+  ' CITATION.cff
+}
+
+read_citation_version() {
+  read_citation_field version
+}
+
+read_citation_date() {
+  read_citation_field date-released
+}
+
+changelog_release_date() {
+  local ver="$1"
+  [[ -f CHANGELOG.md ]] || return 0
+  awk -v ver="$ver" '
+    index($0, "## [" ver "] - ") == 1 {
+      if (match($0, /[0-9]{4}-[0-9]{2}-[0-9]{2}/)) {
+        print substr($0, RSTART, RLENGTH)
+        exit
+      }
+    }
+  ' CHANGELOG.md
+}
+
+# Changelog heading date when that section exists; otherwise today.
+citation_release_date() {
+  local from_log
+  from_log="$(changelog_release_date "$1")"
+  if [[ -n "$from_log" ]]; then
+    printf '%s\n' "$from_log"
+  else
+    date +%Y-%m-%d
+  fi
 }
 
 is_valid_version() {
@@ -167,24 +213,48 @@ confirm_or_abort() {
 report_versions() {
   local expected="$1"
   local ok=1
-  local lock
+  local lock cite cite_date log_date
 
   echo "Package version: ${expected}"
   echo
   echo "  site                          version       status"
-  echo "  ----------------------------  ------------  ------------"
-  printf "  %-28s  %-12s  %-12s\n" "Cargo.toml [package]" "$expected" "ok"
+  echo "  ----------------------------  ------------  ----------------"
+  printf "  %-28s  %-12s  %-16s\n" "Cargo.toml [package]" "$expected" "ok"
 
   if [[ -f Cargo.lock ]]; then
     lock="$(read_lock_version)"
     if [[ "$lock" == "$expected" ]]; then
-      printf "  %-28s  %-12s  %-12s\n" "Cargo.lock (symkit)" "$lock" "ok"
+      printf "  %-28s  %-12s  %-16s\n" "Cargo.lock (symkit)" "$lock" "ok"
     else
-      printf "  %-28s  %-12s  %-12s\n" "Cargo.lock (symkit)" "${lock:--}" "want ${expected}"
+      printf "  %-28s  %-12s  %-16s\n" "Cargo.lock (symkit)" "${lock:--}" "want ${expected}"
       ok=0
     fi
   else
-    printf "  %-28s  %-12s  %-12s\n" "Cargo.lock (symkit)" "-" "missing"
+    printf "  %-28s  %-12s  %-16s\n" "Cargo.lock (symkit)" "-" "missing"
+    ok=0
+  fi
+
+  if [[ -f CITATION.cff ]]; then
+    cite="$(read_citation_version)"
+    cite_date="$(read_citation_date)"
+    if [[ "$cite" == "$expected" ]]; then
+      printf "  %-28s  %-12s  %-16s\n" "CITATION.cff version" "$cite" "ok"
+    else
+      printf "  %-28s  %-12s  %-16s\n" "CITATION.cff version" "${cite:--}" "want ${expected}"
+      ok=0
+    fi
+    log_date="$(changelog_release_date "$expected")"
+    if [[ -z "$cite_date" ]]; then
+      printf "  %-28s  %-12s  %-16s\n" "CITATION.cff date-released" "-" "missing"
+      ok=0
+    elif [[ -n "$log_date" && "$cite_date" != "$log_date" ]]; then
+      printf "  %-28s  %-12s  %-16s\n" "CITATION.cff date-released" "$cite_date" "want ${log_date}"
+      ok=0
+    else
+      printf "  %-28s  %-12s  %-16s\n" "CITATION.cff date-released" "$cite_date" "ok"
+    fi
+  else
+    printf "  %-28s  %-12s  %-16s\n" "CITATION.cff version" "-" "missing"
     ok=0
   fi
 
@@ -204,19 +274,28 @@ report_versions() {
 
 print_change_plan() {
   local old="$1" new="$2"
-  local lock
+  local lock cite cite_date new_date
   echo "Plan → ${new}"
   echo
   echo "  site                          old           new"
-  echo "  ----------------------------  ------------  ------------"
+  echo "  ----------------------------  ------------  ----------------"
   if [[ "$old" != "$new" ]]; then
-    printf "  %-28s  %-12s  %-12s\n" "Cargo.toml [package]" "$old" "$new"
+    printf "  %-28s  %-12s  %-16s\n" "Cargo.toml [package]" "$old" "$new"
   else
-    printf "  %-28s  %-12s  %-12s\n" "Cargo.toml [package]" "$old" "(unchanged)"
+    printf "  %-28s  %-12s  %-16s\n" "Cargo.toml [package]" "$old" "(unchanged)"
   fi
   if [[ -f Cargo.lock ]]; then
     lock="$(read_lock_version)"
-    printf "  %-28s  %-12s  %-12s\n" "Cargo.lock (symkit)" "${lock:--}" "$new"
+    printf "  %-28s  %-12s  %-16s\n" "Cargo.lock (symkit)" "${lock:--}" "$new"
+  fi
+  if [[ -f CITATION.cff ]]; then
+    cite="$(read_citation_version)"
+    cite_date="$(read_citation_date)"
+    new_date="$(citation_release_date "$new")"
+    printf "  %-28s  %-12s  %-16s\n" "CITATION.cff version" "${cite:--}" "$new"
+    printf "  %-28s  %-12s  %-16s\n" "CITATION.cff date-released" "${cite_date:--}" "$new_date"
+  else
+    printf "  %-28s  %-12s  %-16s\n" "CITATION.cff version" "-" "missing"
   fi
   echo
 }
@@ -258,6 +337,43 @@ bump_cargo_lock() {
     { print }
   ' Cargo.lock >"$tmp"
   mv "$tmp" Cargo.lock
+}
+
+bump_citation() {
+  local new="$1" released="$2"
+  if [[ ! -f CITATION.cff ]]; then
+    echo "warning: CITATION.cff missing; skip" >&2
+    return 0
+  fi
+  local tmp
+  tmp="$(mktemp)"
+  awk -v new="$new" -v released="$released" '
+    BEGIN { saw_date = 0 }
+    /^version:[[:space:]]/ {
+      if (match($0, /"[^"]+"/)) {
+        print substr($0, 1, RSTART) new substr($0, RSTART + RLENGTH - 1)
+      } else {
+        print "version: \"" new "\""
+      }
+      next
+    }
+    /^date-released:[[:space:]]/ {
+      saw_date = 1
+      if (match($0, /"[^"]+"/)) {
+        print substr($0, 1, RSTART) released substr($0, RSTART + RLENGTH - 1)
+      } else {
+        print "date-released: \"" released "\""
+      }
+      next
+    }
+    { print }
+    END {
+      if (!saw_date) {
+        print "date-released: \"" released "\""
+      }
+    }
+  ' CITATION.cff >"$tmp"
+  mv "$tmp" CITATION.cff
 }
 
 maybe_stub_changelog() {
@@ -343,7 +459,7 @@ if [[ "$ACTION" == "show" ]]; then
   echo
   if report_versions "$CURRENT"; then
     echo
-    echo "Cargo.toml and Cargo.lock match."
+    echo "Cargo.toml, Cargo.lock, and CITATION.cff match."
     exit 0
   else
     echo
@@ -383,11 +499,11 @@ fi
 
 if [[ "$DIRECTION" == "sync" ]]; then
   if report_versions "$CURRENT" >/dev/null 2>&1 && [[ "$DO_CHANGELOG" -eq 0 ]]; then
-    echo "Already at ${CURRENT}; Cargo.toml and Cargo.lock match. Nothing to do."
+    echo "Already at ${CURRENT}; Cargo.toml, Cargo.lock, and CITATION.cff match. Nothing to do."
     report_versions "$CURRENT" || true
     exit 0
   fi
-  echo "Re-syncing lockfile / changelog to ${CURRENT}."
+  echo "Re-syncing lockfile, citation, and changelog to ${CURRENT}."
   echo
 else
   case "$DIRECTION" in
@@ -426,12 +542,13 @@ fi
 
 bump_cargo_toml "$NEW"
 bump_cargo_lock "$NEW"
+bump_citation "$NEW" "$(citation_release_date "$NEW")"
 
 echo "Updated. Consistency check:"
 echo
 if report_versions "$NEW"; then
   echo
-  echo "Cargo.toml and Cargo.lock match ${NEW}."
+  echo "Cargo.toml, Cargo.lock, and CITATION.cff match ${NEW}."
 else
   echo
   echo "warning: some sites still disagree; inspect with git diff" >&2
