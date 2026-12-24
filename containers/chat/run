@@ -11,6 +11,77 @@
 
 set -euo pipefail
 
+# NORAD's Nov 30, 2026 notice: live tracking starts at 4:00 a.m. Mountain
+# Time on December 24. The website follows Santa until 3:00 a.m. Mountain
+# Time on December 25. The note uses that clock, not the host zone.
+norad_visit_note() {
+  local who=$1
+  local now_epoch=${2:-}
+  local mt=America/Denver
+  local year today_ord xmas_ord delta start end state
+  local when note
+  if [[ -z $now_epoch ]]; then
+    now_epoch=$(date +%s)
+  fi
+  year=$(TZ=$mt date -d "@${now_epoch}" +%Y)
+  when=$(TZ=$mt date -d "@${now_epoch}" +'%A, %B %-d, %Y')
+  today_ord=$(TZ=$mt date -d "@${now_epoch}" +%j)
+  xmas_ord=$(TZ=$mt date -d "${year}-12-25 00:00:00" +%j)
+  delta=$((10#$xmas_ord - 10#$today_ord))
+  note="Today is ${when} Mountain Time."
+  if [[ $delta -eq 0 ]]; then
+    note="${note} Today is Christmas Day."
+  elif [[ $delta -eq 1 ]]; then
+    note="${note} Christmas Day is tomorrow."
+  elif [[ $delta -gt 1 ]]; then
+    note="${note} Christmas Day is in ${delta} days."
+  elif [[ $delta -eq -1 ]]; then
+    note="${note} Christmas Day was yesterday."
+  else
+    note="${note} Christmas Day was $(( -delta )) days ago."
+  fi
+  start=$(TZ=$mt date -d "${year}-12-24 04:00:00" +%s)
+  end=$(TZ=$mt date -d "${year}-12-25 03:00:00" +%s)
+  if (( now_epoch >= start && now_epoch < end )); then
+    state=open
+  elif (( now_epoch >= end )); then
+    state=after
+  else
+    state=before
+  fi
+  if [[ $who == santa ]]; then
+    case $state in
+      open)
+        note="${note} The NORAD Santa Tracker is open. You are on your route. You already left. Stay on it until 3 a.m. Mountain Time on December 25. You may give this link once: https://www.noradsanta.org/ Do not say the journey is over."
+        ;;
+      after)
+        note="${note} The NORAD Santa Tracker is closed. Your journey for this Christmas is over. Do not give the tracker link."
+        ;;
+      before)
+        note="${note} The NORAD Santa Tracker is closed. You have not started this year's route. Do not give the tracker link."
+        ;;
+    esac
+  else
+    case $state in
+      open)
+        note="${note} The NORAD Santa Tracker is open. Santa is on his route until 3 a.m. Mountain Time on December 25. The party continues until then. You may give this link once: https://www.noradsanta.org/ Do not say the journey is over."
+        ;;
+      after)
+        note="${note} The NORAD Santa Tracker is closed. Santa's journey for this Christmas is over. Do not give the tracker link."
+        ;;
+      before)
+        note="${note} The NORAD Santa Tracker is closed. Santa has not started this year's route. Do not give the tracker link."
+        ;;
+    esac
+  fi
+  printf '%s\n' "$note"
+}
+
+if [[ ${SYMKIT_CHAT_SANTA_NOTE:-} == 1 ]]; then
+  norad_visit_note "${SYMKIT_CHAT_NOTE_ROLE:-santa}" "${SANTA_NOW_EPOCH:?}"
+  exit 0
+fi
+
 if [[ $# -ne 2 ]]; then
   echo "usage: $0 <harness> <role>" >&2
   echo "       $0 characters santa" >&2
@@ -60,22 +131,8 @@ fi
 # Stamp the host's local date into the prompt. A tool call is not used:
 # the model may never call it, and this chat has no tools.
 visit_note="Today is $(date +'%A, %B %-d, %Y')."
-if [[ $harness == characters && $role == santa ]]; then
-  year=$(date +%Y)
-  today_ord=$(date -d "$(date +%Y-%m-%d)" +%j)
-  xmas_ord=$(date -d "${year}-12-25" +%j)
-  delta=$((10#$xmas_ord - 10#$today_ord))
-  if [[ $delta -eq 0 ]]; then
-    visit_note="${visit_note} Today is Christmas Day."
-  elif [[ $delta -eq 1 ]]; then
-    visit_note="${visit_note} Christmas Day is tomorrow."
-  elif [[ $delta -gt 1 ]]; then
-    visit_note="${visit_note} Christmas Day is in ${delta} days."
-  elif [[ $delta -eq -1 ]]; then
-    visit_note="${visit_note} Christmas Day was yesterday."
-  else
-    visit_note="${visit_note} Christmas Day was $(( -delta )) days ago."
-  fi
+if [[ $harness == characters && ( $role == santa || $role == head-elf ) ]]; then
+  visit_note=$(norad_visit_note "$role")
 fi
 echo "symkit-chat: ${visit_note}" >&2
 banner_env=()

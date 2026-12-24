@@ -649,6 +649,35 @@ grep -q -- '--yes' "$WORKDIR/need-yes" || fail "export need-yes message"
 
 bash -n "$ROOT/containers/chat/run"
 sh -n "$ROOT/containers/chat/chat.sh"
+santa_note() {
+  SYMKIT_CHAT_SANTA_NOTE=1 SANTA_NOW_EPOCH=$1 "$ROOT/containers/chat/run"
+}
+elf_note() {
+  SYMKIT_CHAT_SANTA_NOTE=1 SYMKIT_CHAT_NOTE_ROLE=head-elf SANTA_NOW_EPOCH=$1 "$ROOT/containers/chat/run"
+}
+epoch=$(TZ=America/Denver date -d '2026-12-24 03:59:00' +%s)
+note=$(santa_note "$epoch")
+grep -q 'have not started' <<<"$note" || fail "santa has not left before 4 a.m. Mountain on December 24"
+grep -q 'Tracker is closed' <<<"$note" || fail "tracker closed before 4 a.m. Mountain on December 24"
+epoch=$(TZ=America/Denver date -d '2026-12-24 04:00:00' +%s)
+note=$(santa_note "$epoch")
+grep -q 'on your route' <<<"$note" || fail "santa on route at 4 a.m. Mountain on December 24"
+grep -q 'Tracker is open' <<<"$note" || fail "tracker open at 4 a.m. Mountain on December 24"
+note=$(elf_note "$epoch")
+grep -q 'Santa is on his route' <<<"$note" || fail "head elf tracker open at 4 a.m. Mountain on December 24"
+epoch=$(TZ=America/Denver date -d '2026-12-25 02:59:00' +%s)
+note=$(santa_note "$epoch")
+grep -q 'on your route' <<<"$note" || fail "santa still on route at 2:59 a.m. Mountain on December 25"
+epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
+note=$(santa_note "$epoch")
+grep -q 'journey for this Christmas is over' <<<"$note" || fail "santa route ends at 3 a.m. Mountain on December 25"
+grep -q 'Tracker is closed' <<<"$note" || fail "tracker closed at 3 a.m. Mountain on December 25"
+grep -q '4 a.m. Mountain Time on December 24' \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  || fail "santa voice names the tracker open"
+grep -q '3 a.m. Mountain Time on December 25' \
+  "$ROOT/harnesses/characters/packages/head-elf/.agents/agents/head-elf.md" \
+  || fail "head elf voice names the tracker close"
 grep -q 'OLLAMA_MODEL=nemotron-3.5-bolt:e2b' "$ROOT/containers/chat/Containerfile" || fail "chat image default model"
 grep -q 'PROMPT_FILE=/prompt.md' "$ROOT/containers/chat/Containerfile" || fail "chat image prompt mount"
 if "$ROOT/containers/chat/run" >/dev/null 2>"$WORKDIR/chat-usage"; then
