@@ -64,7 +64,7 @@ norad_visit_note() {
     santa)
       case $state in
         open)
-          note="${note} The NORAD Santa Tracker is open. You are on your route. You already left. Stay on it until 3 a.m. Mountain Time on December 25. You may give this link once: https://www.noradsanta.org/ Do not say the journey is over."
+          note="${note} The NORAD Santa Tracker is open. You are busy on your route and unavailable for a visit. You already left. Stay unavailable until 3 a.m. Mountain Time on December 25. Say you are busy. You may give this link once: https://www.noradsanta.org/ Do not take the visit. Do not say the journey is over."
           ;;
         after)
           note="${note} The NORAD Santa Tracker is closed. Your journey for this Christmas is over. Do not give the tracker link."
@@ -90,7 +90,7 @@ norad_visit_note() {
     *)
       case $state in
         open)
-          note="${note} The NORAD Santa Tracker is open. Santa is on his route until 3 a.m. Mountain Time on December 25. The party continues until then. You may give this link once: https://www.noradsanta.org/ Do not say the journey is over."
+          note="${note} The NORAD Santa Tracker is open. Santa is on his route and unavailable for a visit until 3 a.m. Mountain Time on December 25. The party continues until then. You may give this link once: https://www.noradsanta.org/ Do not say the journey is over."
           ;;
         after)
           note="${note} The NORAD Santa Tracker is closed. Santa's journey for this Christmas is over. Do not give the tracker link."
@@ -113,7 +113,11 @@ connect_banner() {
   fi
   case $role in
     santa)
-      printf '%s\n' '... CONNECTING TO THE NORTH POLE ...'
+      if [[ $(norad_tracker_state "$now_epoch") == open ]]; then
+        printf '%s\n' '... SANTA IS BUSY ...'
+      else
+        printf '%s\n' '... CONNECTING TO THE NORTH POLE ...'
+      fi
       ;;
     head-elf)
       printf '%s\n' '... CONNECTING TO THE WORKSHOP ...'
@@ -146,6 +150,17 @@ fi
 
 harness=$1
 role=$2
+
+# Santa does not take a visit while NORAD's tracker is live. The head elf
+# and the tracker window still open.
+if [[ $harness == characters && $role == santa ]]; then
+  if [[ $(norad_tracker_state "${SANTA_NOW_EPOCH:-}") == open ]]; then
+    connect_banner "$harness" "$role" "${SANTA_NOW_EPOCH:-}"
+    echo "symkit-chat: Santa is busy and unavailable while the NORAD Santa Tracker is live. He is back after 3 a.m. Mountain Time on December 25." >&2
+    echo "https://www.noradsanta.org/" >&2
+    exit 1
+  fi
+fi
 
 if [[ ! -t 0 || ! -t 1 ]]; then
   echo "symkit-chat: run this from a terminal" >&2

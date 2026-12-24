@@ -7,7 +7,7 @@ Seasonal visitor voices for a child. One role is one chat. Peers stay out of eac
 ./containers/chat/run characters santa
 ```
 
-`containers/chat/run` is a local Ollama chat for that one role. The image does not contain the weights. The default model is `nemotron-3.5-bolt:e2b`.
+`containers/chat/run` is a local Ollama chat for that one role. The image does not contain the weights. The default model is `nemotron-3.5-bolt:e2b`. While the NORAD Santa Tracker is live, from 4 a.m. Mountain Time on December 24 until 3 a.m. Mountain Time on December 25, `characters santa` stops. Santa is busy. The head elf and the tracker window still open.
 
 Roles: `santa` (default), `head-elf`, `norad-command-center`, `easter-bunny`, `tooth-fairy`, `materials`.
 

@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- While the NORAD Santa Tracker is live, Santa does not take a visit. The head elf and the tracker window still open.
+- Santa and Levi ask once if the child has an elf, and ask its name only if the answer is yes. Levi says he is the head elf in his first hello.
+
 ### Added
+
+- Characters role for the NORAD tracker window. It shares the public link while the tracker is open and says the connection is closed otherwise.
 
 ## [0.6.1] - 2026-12-20
 

@@ -662,9 +662,12 @@ grep -q 'Tracker is closed' <<<"$note" || fail "tracker closed before 4 a.m. Mou
 epoch=$(TZ=America/Denver date -d '2026-12-24 04:00:00' +%s)
 note=$(santa_note "$epoch")
 grep -q 'on your route' <<<"$note" || fail "santa on route at 4 a.m. Mountain on December 24"
+grep -q 'busy' <<<"$note" || fail "santa busy while the tracker is open"
+grep -q 'unavailable' <<<"$note" || fail "santa unavailable while the tracker is open"
 grep -q 'Tracker is open' <<<"$note" || fail "tracker open at 4 a.m. Mountain on December 24"
 note=$(elf_note "$epoch")
 grep -q 'Santa is on his route' <<<"$note" || fail "head elf tracker open at 4 a.m. Mountain on December 24"
+grep -q 'unavailable for a visit' <<<"$note" || fail "head elf knows santa is unavailable"
 epoch=$(TZ=America/Denver date -d '2026-12-25 02:59:00' +%s)
 note=$(santa_note "$epoch")
 grep -q 'on your route' <<<"$note" || fail "santa still on route at 2:59 a.m. Mountain on December 25"
@@ -678,6 +681,21 @@ grep -q '4 a.m. Mountain Time on December 24' \
 grep -q '3 a.m. Mountain Time on December 25' \
   "$ROOT/harnesses/characters/packages/head-elf/.agents/agents/head-elf.md" \
   || fail "head elf voice names the tracker close"
+grep -q 'say you are Levi, the head elf' \
+  "$ROOT/harnesses/characters/packages/head-elf/.agents/agents/head-elf.md" \
+  || fail "head elf introduces himself as the head elf"
+grep -q 'if they have an elf' \
+  "$ROOT/harnesses/characters/packages/head-elf/.agents/agents/head-elf.md" \
+  || fail "head elf asks whether they have an elf"
+grep -q Snowflake \
+  "$ROOT/harnesses/characters/packages/head-elf/.agents/agents/head-elf.md" \
+  && fail "head elf must not assume an elf name"
+grep -q 'if they have an elf' \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  || fail "santa asks whether they have an elf"
+grep -q Snowflake \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  && fail "santa must not assume an elf name"
 grep -q 'connection is closed' \
   "$ROOT/harnesses/characters/packages/norad-command-center/.agents/agents/norad-command-center.md" \
   || fail "tracker window says the connection is closed"
@@ -685,9 +703,25 @@ grep -q 'connection is closed' \
 chat_banner() {
   SYMKIT_CHAT_BANNER=1 SYMKIT_CHAT_NOTE_ROLE=$1 SANTA_NOW_EPOCH=${2:-} "$ROOT/containers/chat/run"
 }
+epoch=$(TZ=America/Denver date -d '2026-12-24 03:59:00' +%s)
+[[ $(chat_banner santa "$epoch") == '... CONNECTING TO THE NORTH POLE ...' ]] || fail "santa connection banner before the tracker"
 epoch=$(TZ=America/Denver date -d '2026-12-24 04:00:00' +%s)
-[[ $(chat_banner santa "$epoch") == '... CONNECTING TO THE NORTH POLE ...' ]] || fail "santa connection banner"
+[[ $(chat_banner santa "$epoch") == '... SANTA IS BUSY ...' ]] || fail "santa busy banner while the tracker is open"
+if SANTA_NOW_EPOCH=$epoch "$ROOT/containers/chat/run" characters santa >"$WORKDIR/santa-busy-out" 2>"$WORKDIR/santa-busy-err"; then
+  fail "santa must be unavailable while the tracker is open"
+fi
+grep -q 'SANTA IS BUSY' "$WORKDIR/santa-busy-out" || fail "santa busy banner on the run"
+grep -q 'unavailable' "$WORKDIR/santa-busy-err" || fail "santa unavailable message"
+grep -q 'https://www.noradsanta.org/' "$WORKDIR/santa-busy-err" || fail "santa busy link"
+epoch=$(TZ=America/Denver date -d '2026-12-24 03:59:00' +%s)
+if SANTA_NOW_EPOCH=$epoch "$ROOT/containers/chat/run" characters santa >"$WORKDIR/santa-open-out" 2>"$WORKDIR/santa-open-err"; then
+  fail "santa before the tracker should still ask for a terminal"
+fi
+grep -q 'run this from a terminal' "$WORKDIR/santa-open-err" || fail "santa is available before the tracker opens"
 [[ $(chat_banner head-elf "$epoch") == '... CONNECTING TO THE WORKSHOP ...' ]] || fail "head elf connection banner"
+epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
+[[ $(chat_banner santa "$epoch") == '... CONNECTING TO THE NORTH POLE ...' ]] || fail "santa connection banner after the tracker closes"
+epoch=$(TZ=America/Denver date -d '2026-12-24 04:00:00' +%s)
 [[ $(chat_banner norad-command-center "$epoch") == '... CONNECTING TO THE NORAD SANTA TRACKER ...' ]] || fail "tracker banner while open"
 epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
 [[ $(chat_banner norad-command-center "$epoch") == '... CONNECTION CLOSED ...' ]] || fail "tracker banner while closed"
