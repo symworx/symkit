@@ -9,7 +9,7 @@ Seasonal visitor voices for a child. One role is one chat. Peers stay out of eac
 
 `containers/chat/run` is a local Ollama chat for that one role. The image does not contain the weights. The default model is `nemotron-3.5-bolt:e2b`.
 
-Roles: `santa` (default), `head-elf`, `easter-bunny`, `tooth-fairy`, `materials`.
+Roles: `santa` (default), `head-elf`, `norad-command-center`, `easter-bunny`, `tooth-fairy`, `materials`.
 
 `materials` is the visitor limits with no character. Each other role installs `shared` plus that voice. Switching roles prunes the other voices.
 

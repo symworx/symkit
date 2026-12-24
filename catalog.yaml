@@ -493,6 +493,10 @@ harnesses:
         description: Head-elf voice
         path: harnesses/characters/packages/head-elf
         student_safe: true
+      norad-command-center:
+        description: Santa tracker window
+        path: harnesses/characters/packages/norad-command-center
+        student_safe: true
       easter-bunny:
         description: Easter Bunny voice
         path: harnesses/characters/packages/easter-bunny
@@ -508,6 +512,9 @@ harnesses:
       head-elf:
         packages: [shared, head-elf]
         skills: []
+      norad-command-center:
+        packages: [shared, norad-command-center]
+        skills: []
       easter-bunny:
         packages: [shared, easter-bunny]
         skills: []
@@ -519,15 +526,17 @@ harnesses:
         skills: []
     prune:
       santa:
-        agents: [head-elf, easter-bunny, tooth-fairy]
+        agents: [head-elf, easter-bunny, tooth-fairy, norad-command-center]
       head-elf:
-        agents: [santa, easter-bunny, tooth-fairy]
-      easter-bunny:
-        agents: [santa, head-elf, tooth-fairy]
-      tooth-fairy:
-        agents: [santa, head-elf, easter-bunny]
-      materials:
+        agents: [santa, easter-bunny, tooth-fairy, norad-command-center]
+      norad-command-center:
         agents: [santa, head-elf, easter-bunny, tooth-fairy]
+      easter-bunny:
+        agents: [santa, head-elf, tooth-fairy, norad-command-center]
+      tooth-fairy:
+        agents: [santa, head-elf, easter-bunny, norad-command-center]
+      materials:
+        agents: [santa, head-elf, easter-bunny, tooth-fairy, norad-command-center]
 
   household:
     status: active

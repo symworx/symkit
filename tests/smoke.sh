@@ -678,6 +678,20 @@ grep -q '4 a.m. Mountain Time on December 24' \
 grep -q '3 a.m. Mountain Time on December 25' \
   "$ROOT/harnesses/characters/packages/head-elf/.agents/agents/head-elf.md" \
   || fail "head elf voice names the tracker close"
+grep -q 'connection is closed' \
+  "$ROOT/harnesses/characters/packages/norad-command-center/.agents/agents/norad-command-center.md" \
+  || fail "tracker window says the connection is closed"
+"$CLI" show characters | grep -q $'^norad-command-center\t' || fail "norad command center role"
+chat_banner() {
+  SYMKIT_CHAT_BANNER=1 SYMKIT_CHAT_NOTE_ROLE=$1 SANTA_NOW_EPOCH=${2:-} "$ROOT/containers/chat/run"
+}
+epoch=$(TZ=America/Denver date -d '2026-12-24 04:00:00' +%s)
+[[ $(chat_banner santa "$epoch") == '... CONNECTING TO THE NORTH POLE ...' ]] || fail "santa connection banner"
+[[ $(chat_banner head-elf "$epoch") == '... CONNECTING TO THE WORKSHOP ...' ]] || fail "head elf connection banner"
+[[ $(chat_banner norad-command-center "$epoch") == '... CONNECTING TO THE NORAD SANTA TRACKER ...' ]] || fail "tracker banner while open"
+epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
+[[ $(chat_banner norad-command-center "$epoch") == '... CONNECTION CLOSED ...' ]] || fail "tracker banner while closed"
+[[ -z $(chat_banner easter-bunny "$epoch") ]] || fail "easter bunny has no connection banner"
 grep -q 'OLLAMA_MODEL=nemotron-3.5-bolt:e2b' "$ROOT/containers/chat/Containerfile" || fail "chat image default model"
 grep -q 'PROMPT_FILE=/prompt.md' "$ROOT/containers/chat/Containerfile" || fail "chat image prompt mount"
 if "$ROOT/containers/chat/run" >/dev/null 2>"$WORKDIR/chat-usage"; then

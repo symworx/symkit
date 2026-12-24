@@ -669,6 +669,7 @@ mod tests {
         assert!(prompt.contains("### visitor"));
         assert!(!prompt.contains("# Easter bunny"));
         assert!(!prompt.contains("# Head elf"));
+        assert!(!prompt.contains("# Tracker window"));
         assert!(!prompt.contains("# Tooth fairy"));
         assert!(!prompt.contains("# Au pair"));
         assert!(dir.join("skills/check-citations/SKILL.md").is_file());
