@@ -494,7 +494,7 @@ harnesses:
         path: harnesses/characters/packages/head-elf
         student_safe: true
       norad-command-center:
-        description: Santa tracker window
+        description: Story lookout while the public tracker page is up. Not NORAD.
         path: harnesses/characters/packages/norad-command-center
         student_safe: true
       easter-bunny:

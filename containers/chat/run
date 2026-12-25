@@ -64,10 +64,10 @@ norad_visit_note() {
     santa)
       case $state in
         open)
-          note="${note} The NORAD Santa Tracker is open. You are busy on your route and unavailable for a visit. You already left. Stay unavailable until 3 a.m. Mountain Time on December 25. Say you are busy. You may give this link once: https://www.noradsanta.org/ Do not take the visit. Do not say the journey is over."
+          note="${note} The NORAD Santa Tracker is open. You are busy on your route and this connection is closed. You are unavailable. You already left. Stay unavailable until 3 a.m. Mountain Time on December 25. Say you are busy. You may give this link once: https://www.noradsanta.org/ Do not take the call. Do not say the journey is over."
           ;;
         after)
-          note="${note} The NORAD Santa Tracker is closed. Your journey for this Christmas is over. Do not give the tracker link."
+          note="${note} The NORAD Santa Tracker is closed. Your journey for this Christmas is over. You are unavailable through the end of the year. This connection stays closed. Do not take the call. Do not give the tracker link."
           ;;
         before)
           note="${note} The NORAD Santa Tracker is closed. You have not started this year's route. Do not give the tracker link."
@@ -77,13 +77,13 @@ norad_visit_note() {
     norad-command-center)
       case $state in
         open)
-          note="${note} The NORAD Santa Tracker is open. Say the connection is open. You may give this link once: https://www.noradsanta.org/ Do not say where Santa is on the map."
+          note="${note} The public NORAD Santa Tracker page is up. Santa is on the move. You are not NORAD. Say the page is up. You may give this link once: https://www.noradsanta.org/ Do not say where Santa is on the map."
           ;;
         after)
-          note="${note} The NORAD Santa Tracker is closed. Say the connection is closed. Santa's journey for this Christmas is over. Do not give the tracker link."
+          note="${note} The public NORAD Santa Tracker page is down. Say the connection is closed. You are not NORAD. Do not keep talking. Santa's journey for this Christmas is over. Do not give the tracker link."
           ;;
         before)
-          note="${note} The NORAD Santa Tracker is closed. Say the connection is closed. Santa has not started this year's route. Do not give the tracker link."
+          note="${note} The public NORAD Santa Tracker page is down. Say the connection is closed. You are not NORAD. Do not keep talking. Santa has not started this year's route. Do not give the tracker link."
           ;;
       esac
       ;;
@@ -93,7 +93,7 @@ norad_visit_note() {
           note="${note} The NORAD Santa Tracker is open. Santa is on his route and unavailable for a visit until 3 a.m. Mountain Time on December 25. The party continues until then. You may give this link once: https://www.noradsanta.org/ Do not say the journey is over."
           ;;
         after)
-          note="${note} The NORAD Santa Tracker is closed. Santa's journey for this Christmas is over. Do not give the tracker link."
+          note="${note} The NORAD Santa Tracker is closed. Santa's journey for this Christmas is over. He is unavailable for a visit. Do not give the tracker link."
           ;;
         before)
           note="${note} The NORAD Santa Tracker is closed. Santa has not started this year's route. Do not give the tracker link."
@@ -113,18 +113,24 @@ connect_banner() {
   fi
   case $role in
     santa)
-      if [[ $(norad_tracker_state "$now_epoch") == open ]]; then
-        printf '%s\n' '... SANTA IS BUSY ...'
-      else
-        printf '%s\n' '... CONNECTING TO THE NORTH POLE ...'
-      fi
+      case $(norad_tracker_state "$now_epoch") in
+        open)
+          printf '%s\n' '... SANTA IS BUSY ...'
+          ;;
+        after)
+          printf '%s\n' '... THE JOURNEY IS OVER ...'
+          ;;
+        *)
+          printf '%s\n' '... CONNECTING TO THE NORTH POLE ...'
+          ;;
+      esac
       ;;
     head-elf)
       printf '%s\n' '... CONNECTING TO THE WORKSHOP ...'
       ;;
     norad-command-center)
       if [[ $(norad_tracker_state "$now_epoch") == open ]]; then
-        printf '%s\n' '... CONNECTING TO THE NORAD SANTA TRACKER ...'
+        printf '%s\n' '... THE TRACKER PAGE IS UP ...'
       else
         printf '%s\n' '... CONNECTION CLOSED ...'
       fi
@@ -151,13 +157,29 @@ fi
 harness=$1
 role=$2
 
-# Santa does not take a visit while NORAD's tracker is live. The head elf
-# and the tracker window still open.
+# Santa does not take a visit while the tracker is live, or after it
+# closes through the end of that year. The head elf still opens. The
+# story lookout opens only while the public page is up. It is not NORAD.
 if [[ $harness == characters && $role == santa ]]; then
-  if [[ $(norad_tracker_state "${SANTA_NOW_EPOCH:-}") == open ]]; then
+  case $(norad_tracker_state "${SANTA_NOW_EPOCH:-}") in
+    open)
+      connect_banner "$harness" "$role" "${SANTA_NOW_EPOCH:-}"
+      echo "symkit-chat: Santa is busy and unavailable while the NORAD Santa Tracker is live." >&2
+      echo "https://www.noradsanta.org/" >&2
+      exit 1
+      ;;
+    after)
+      connect_banner "$harness" "$role" "${SANTA_NOW_EPOCH:-}"
+      echo "symkit-chat: Santa's journey for this Christmas is over. He is unavailable through the end of the year." >&2
+      exit 1
+      ;;
+  esac
+fi
+
+if [[ $harness == characters && $role == norad-command-center ]]; then
+  if [[ $(norad_tracker_state "${SANTA_NOW_EPOCH:-}") != open ]]; then
     connect_banner "$harness" "$role" "${SANTA_NOW_EPOCH:-}"
-    echo "symkit-chat: Santa is busy and unavailable while the NORAD Santa Tracker is live. He is back after 3 a.m. Mountain Time on December 25." >&2
-    echo "https://www.noradsanta.org/" >&2
+    echo "symkit-chat: This lookout is not NORAD. It is closed unless the public tracker page is up and Santa is on the move." >&2
     exit 1
   fi
 fi

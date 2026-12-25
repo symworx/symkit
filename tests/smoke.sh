@@ -674,6 +674,7 @@ grep -q 'on your route' <<<"$note" || fail "santa still on route at 2:59 a.m. Mo
 epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
 note=$(santa_note "$epoch")
 grep -q 'journey for this Christmas is over' <<<"$note" || fail "santa route ends at 3 a.m. Mountain on December 25"
+grep -q 'unavailable' <<<"$note" || fail "santa unavailable after the tracker closes"
 grep -q 'Tracker is closed' <<<"$note" || fail "tracker closed at 3 a.m. Mountain on December 25"
 grep -q '4 a.m. Mountain Time on December 24' \
   "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
@@ -699,6 +700,25 @@ grep -q Snowflake \
 grep -q 'connection is closed' \
   "$ROOT/harnesses/characters/packages/norad-command-center/.agents/agents/norad-command-center.md" \
   || fail "tracker window says the connection is closed"
+grep -q 'not NORAD' \
+  "$ROOT/harnesses/characters/packages/norad-command-center/.agents/agents/norad-command-center.md" \
+  || fail "tracker window says it is not NORAD"
+if grep -q 'You are on duty' \
+  "$ROOT/harnesses/characters/packages/norad-command-center/.agents/agents/norad-command-center.md"; then
+  fail "tracker window must not claim duty at NORAD"
+fi
+grep -q 'you are unavailable through the end of the year' \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  || fail "santa voice stays unavailable after the tracker"
+grep -q 'live connection over the internet' \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  || fail "santa voice is a live connection"
+grep -q "Ho ho ho, I make no promises on what I may bring" \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  || fail "santa waits and sees on a present"
+grep -q 'Do not use the word visit' \
+  "$ROOT/harnesses/characters/packages/santa/.agents/agents/santa.md" \
+  || fail "santa voice tells him not to say visit"
 "$CLI" show characters | grep -q $'^norad-command-center\t' || fail "norad command center role"
 chat_banner() {
   SYMKIT_CHAT_BANNER=1 SYMKIT_CHAT_NOTE_ROLE=$1 SANTA_NOW_EPOCH=${2:-} "$ROOT/containers/chat/run"
@@ -720,11 +740,39 @@ fi
 grep -q 'run this from a terminal' "$WORKDIR/santa-open-err" || fail "santa is available before the tracker opens"
 [[ $(chat_banner head-elf "$epoch") == '... CONNECTING TO THE WORKSHOP ...' ]] || fail "head elf connection banner"
 epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
-[[ $(chat_banner santa "$epoch") == '... CONNECTING TO THE NORTH POLE ...' ]] || fail "santa connection banner after the tracker closes"
+[[ $(chat_banner santa "$epoch") == '... THE JOURNEY IS OVER ...' ]] || fail "santa connection banner after the tracker closes"
+if SANTA_NOW_EPOCH=$epoch "$ROOT/containers/chat/run" characters santa >"$WORKDIR/santa-after-out" 2>"$WORKDIR/santa-after-err"; then
+  fail "santa must be unavailable after the tracker closes"
+fi
+grep -q 'THE JOURNEY IS OVER' "$WORKDIR/santa-after-out" || fail "santa journey banner on the run"
+grep -q 'unavailable' "$WORKDIR/santa-after-err" || fail "santa unavailable message after the tracker closes"
+if grep -q 'https://www.noradsanta.org/' "$WORKDIR/santa-after-err"; then
+  fail "santa must not give the tracker link after it closes"
+fi
 epoch=$(TZ=America/Denver date -d '2026-12-24 04:00:00' +%s)
-[[ $(chat_banner norad-command-center "$epoch") == '... CONNECTING TO THE NORAD SANTA TRACKER ...' ]] || fail "tracker banner while open"
+[[ $(chat_banner norad-command-center "$epoch") == '... THE TRACKER PAGE IS UP ...' ]] || fail "tracker banner while open"
+if SANTA_NOW_EPOCH=$epoch "$ROOT/containers/chat/run" characters norad-command-center >"$WORKDIR/tracker-open-out" 2>"$WORKDIR/tracker-open-err"; then
+  fail "tracker lookout while the page is up should still ask for a terminal"
+fi
+grep -q 'run this from a terminal' "$WORKDIR/tracker-open-err" || fail "tracker lookout is available while the page is up"
+epoch=$(TZ=America/Denver date -d '2026-12-24 03:59:00' +%s)
+if SANTA_NOW_EPOCH=$epoch "$ROOT/containers/chat/run" characters norad-command-center >"$WORKDIR/tracker-before-out" 2>"$WORKDIR/tracker-before-err"; then
+  fail "tracker lookout must be closed before the page is up"
+fi
+grep -q 'CONNECTION CLOSED' "$WORKDIR/tracker-before-out" || fail "tracker closed banner before the page is up"
+grep -q 'not NORAD' "$WORKDIR/tracker-before-err" || fail "tracker closed says it is not NORAD"
+if grep -q 'https://www.noradsanta.org/' "$WORKDIR/tracker-before-err"; then
+  fail "tracker lookout must not give the link before the page is up"
+fi
 epoch=$(TZ=America/Denver date -d '2026-12-25 03:00:00' +%s)
 [[ $(chat_banner norad-command-center "$epoch") == '... CONNECTION CLOSED ...' ]] || fail "tracker banner while closed"
+if SANTA_NOW_EPOCH=$epoch "$ROOT/containers/chat/run" characters norad-command-center >"$WORKDIR/tracker-after-out" 2>"$WORKDIR/tracker-after-err"; then
+  fail "tracker lookout must be closed after the page is down"
+fi
+grep -q 'CONNECTION CLOSED' "$WORKDIR/tracker-after-out" || fail "tracker closed banner after the page is down"
+if grep -q 'https://www.noradsanta.org/' "$WORKDIR/tracker-after-err"; then
+  fail "tracker lookout must not give the link after the page is down"
+fi
 [[ -z $(chat_banner easter-bunny "$epoch") ]] || fail "easter bunny has no connection banner"
 grep -q 'OLLAMA_MODEL=nemotron-3.5-bolt:e2b' "$ROOT/containers/chat/Containerfile" || fail "chat image default model"
 grep -q 'PROMPT_FILE=/prompt.md' "$ROOT/containers/chat/Containerfile" || fail "chat image prompt mount"

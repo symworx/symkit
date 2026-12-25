@@ -38,7 +38,7 @@ Use `docker rm -f symkit-chat` when the script picked Docker.
 |:--------|:----|
 | `./containers/chat/run characters santa` | Santa |
 | `./containers/chat/run characters head-elf` | Head elf |
-| `./containers/chat/run characters norad-command-center` | NORAD command center |
+| `./containers/chat/run characters norad-command-center` | Story lookout for the public tracker page |
 | `./containers/chat/run characters easter-bunny` | Easter Bunny |
 | `./containers/chat/run characters tooth-fairy` | Tooth fairy |
 | `./containers/chat/run household storyteller` | Bedtime storyteller |
@@ -63,6 +63,6 @@ A larger tag is still this same local demo. It is pulled into `symkit-ollama` th
 2. `podman build` or `docker build` tags the image `symkit-chat`. A cached build is quick. Weights are not copied in.
 3. The container starts Ollama on `127.0.0.1:11434` inside the container. That port is not published on the host.
 4. The first start pulls the model. Later starts reuse `symkit-ollama`.
-5. The prompt becomes the system text for a model named `symkit-persona`, with today's date taken from the host clock. Santa, the head elf, and the tracker window use Mountain Time, and they hear how many days until or since Christmas Day. The NORAD Santa Tracker is open from 4 a.m. Mountain Time on December 24 until 3 a.m. Mountain Time on December 25. Outside that window the note says the tracker is closed. There is no date tool. Before the chat, Santa prints `... CONNECTING TO THE NORTH POLE ...` while the tracker is closed. While it is live he does not take the visit: the run prints `... SANTA IS BUSY ...` and stops. The head elf prints `... CONNECTING TO THE WORKSHOP ...`. The command center prints `... CONNECTING TO THE NORAD SANTA TRACKER ...` while the tracker is open and `... CONNECTION CLOSED ...` otherwise. `ollama run` takes the terminal with thinking turned off, so the reasoning trace is not printed.
+5. The prompt becomes the system text for a model named `symkit-persona`, with today's date taken from the host clock. Santa, the head elf, and the tracker window use Mountain Time, and they hear how many days until or since Christmas Day. The NORAD Santa Tracker is open from 4 a.m. Mountain Time on December 24 until 3 a.m. Mountain Time on December 25. Outside that window the note says the tracker is closed. There is no date tool. Before the chat, Santa prints `... CONNECTING TO THE NORTH POLE ...` while Christmas is still ahead. While the tracker is live he does not take the visit: the run prints `... SANTA IS BUSY ...` and stops. After 3 a.m. Mountain Time on December 25 he stays unavailable through the end of the year: the run prints `... THE JOURNEY IS OVER ...` and stops. The head elf prints `... CONNECTING TO THE WORKSHOP ...`. The story lookout prints `... THE TRACKER PAGE IS UP ...` and opens only while the public page is up. Otherwise it prints `... CONNECTION CLOSED ...` and stops. It says it is not NORAD. `ollama run` takes the terminal with thinking turned off, so the reasoning trace is not printed.
 
 The skill file `check-citations` is part of a normal export and is not mounted here. This chat has no tools.
