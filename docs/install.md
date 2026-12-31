@@ -154,7 +154,18 @@ symkit install DIR --harness education --role instructor --adapters all
 symkit adapt DIR --adapters none   # does not delete existing vendor trees
 ```
 
-Default: `grok` only. `--adapters all` also writes Kiro:
+Default: `grok` only. `--adapters all` also writes Codex and Kiro.
+
+| Canonical | Codex path |
+|:----------|:-----------|
+| `.agents/skills/<name>/` | `.codex/skills/<name>/` |
+| `.agents/agents/<name>.md` | `.codex/agents/<name>.toml` (native custom agent) |
+
+Codex TOML agents carry `name`, `description`, and
+`developer_instructions`. symkit does not set a model; the agent inherits
+the parent session. Personal `.codex/agents/*.toml` files are kept.
+
+`--adapters all` writes Kiro:
 
 | Canonical | Kiro path |
 |:----------|:----------|

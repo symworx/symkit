@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Codex adapter converts installed `.agents/agents/*.md` files into native `.codex/agents/<name>.toml` custom agents. Skills stay in `SKILL.md` format. Pruning and uninstall remove managed Codex agents and leave personal TOML files alone.
 - Characters role for the public tracker page. It opens only while that page is up and Santa is on the move, shares the public link once, and says it is not NORAD. Otherwise the run stops.
 
 ## [0.6.1] - 2026-12-20

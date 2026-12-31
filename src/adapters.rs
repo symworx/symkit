@@ -6,6 +6,8 @@ use std::{
     path::Path,
 };
 
+use serde::Deserialize;
+
 use crate::{
     error::{
         Error,
@@ -39,6 +41,9 @@ pub fn managed_rel(kind: &str, vendor: &str, name: &str) -> Option<String> {
     if vendor == ".kiro" && kind == "rules" {
         return Some(format!(".kiro/steering/symkit/{name}.md"));
     }
+    if vendor == ".codex" && kind == "agents" {
+        return Some(format!(".codex/agents/{name}.toml"));
+    }
     match kind {
         "skills" => Some(format!("{vendor}/skills/{name}")),
         "agents" => Some(format!("{vendor}/agents/{name}.md")),
@@ -51,7 +56,8 @@ pub fn managed_rel(kind: &str, vendor: &str, name: &str) -> Option<String> {
 pub fn prune_vendors(kind: &str) -> &'static [&'static str] {
     match kind {
         "skills" => &[".agents", ".grok", ".claude", ".codex", ".kiro"],
-        "agents" | "rules" => &[".agents", ".grok", ".claude", ".kiro"],
+        "agents" => &[".agents", ".grok", ".claude", ".codex", ".kiro"],
+        "rules" => &[".agents", ".grok", ".claude", ".kiro"],
         _ => &[],
     }
 }
@@ -142,6 +148,7 @@ pub fn write_selected_adapters(target: &Path, adapters: &[String], root: bool) -
     }
     if adapters.iter().any(|a| a == "codex") {
         copy_codex_skills(target, root)?;
+        copy_codex_agents(target)?;
     }
     if adapters.iter().any(|a| a == "kiro") {
         copy_kiro(target, root)?;
@@ -256,6 +263,175 @@ fn copy_codex_skills(target: &Path, root: bool) -> Result<()> {
         println!("  adapter .codex/skills/ ← .agents/skills/");
     }
     Ok(())
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct AgentFrontmatter {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    description: String,
+}
+
+/// Codex custom agents are one TOML file per agent. The canonical symkit
+/// agent stays markdown so Grok, Claude, and Kiro can share it.
+fn copy_codex_agents(target: &Path) -> Result<()> {
+    let src = target.join(".agents").join("agents");
+    if !dir_nonempty(&src) {
+        return Ok(());
+    }
+    let dest = target.join(".codex").join("agents");
+    fs::create_dir_all(&dest)?;
+    let mut wrote = false;
+    for entry in fs::read_dir(&src)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("md") {
+            continue;
+        }
+        let fallback = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let text = fs::read_to_string(&path)?;
+        match codex_agent_toml(&fallback, &text) {
+            Ok(agent) => {
+                let out = dest.join(format!("{fallback}.toml"));
+                fs::write(&out, agent)?;
+                wrote = true;
+            }
+            Err(err) => {
+                eprintln!("warn: skip Codex agent {fallback}: {err}");
+            }
+        }
+    }
+    if wrote {
+        println!("  adapter .codex/agents/ ← .agents/agents/");
+    }
+    Ok(())
+}
+
+fn codex_agent_toml(fallback_name: &str, source: &str) -> Result<String> {
+    let (front, body) = split_frontmatter(source)
+        .ok_or_else(|| Error::Msg(format!("agent '{fallback_name}' has no YAML frontmatter for Codex")))?;
+    let parsed: AgentFrontmatter = serde_yaml::from_str(front)?;
+    let name = if parsed.name.trim().is_empty() {
+        fallback_name
+    } else {
+        parsed.name.trim()
+    };
+    let description = parsed.description.trim();
+    let instructions = strip_leading_copyright(body).trim();
+    if name.is_empty() {
+        return Err(Error::Msg("Codex agent name is empty".into()));
+    }
+    if description.is_empty() {
+        return Err(Error::Msg(format!("agent '{name}' has no description for Codex")));
+    }
+    if instructions.is_empty() {
+        return Err(Error::Msg(format!("agent '{name}' has no body for Codex")));
+    }
+    Ok(format!(
+        "name = {}\ndescription = {}\ndeveloper_instructions = {}\n",
+        toml_string(name),
+        toml_string(description),
+        toml_multiline(instructions)
+    ))
+}
+
+fn split_frontmatter(source: &str) -> Option<(&str, &str)> {
+    let rest = source.strip_prefix("---\n")?;
+    let end = rest.find("\n---\n")?;
+    Some((&rest[..end], &rest[end + 5..]))
+}
+
+fn strip_leading_copyright(body: &str) -> &str {
+    let trimmed = body.trim_start();
+    let Some(rest) = trimmed.strip_prefix("<!--") else {
+        return body;
+    };
+    let Some(end) = rest.find("-->") else {
+        return body;
+    };
+    if rest[..end].contains("Copyright") {
+        rest[end + 3..].trim_start()
+    } else {
+        body
+    }
+}
+
+/// Multi-line basic strings keep generated agents readable. Only triple
+/// quotes and trailing backslashes need special handling beyond escapes.
+fn toml_multiline(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 8);
+    out.push_str("\"\"\"\n");
+    let mut quote_run = 0;
+    for ch in value.chars() {
+        match ch {
+            '"' => {
+                quote_run += 1;
+                if quote_run == 3 {
+                    out.push_str("\\\"\"\"");
+                    quote_run = 0;
+                } else {
+                    out.push('"');
+                }
+            }
+            '\\' => {
+                out.push_str("\\\\");
+                quote_run = 0;
+            }
+            '\n' => {
+                out.push('\n');
+                quote_run = 0;
+            }
+            '\r' => {
+                out.push_str("\\r");
+                quote_run = 0;
+            }
+            '\t' => {
+                out.push('\t');
+                quote_run = 0;
+            }
+            c if c <= '\u{1f}' || c == '\u{7f}' => {
+                out.push_str(&format!("\\u{:04X}", c as u32));
+                quote_run = 0;
+            }
+            c => {
+                out.push(c);
+                quote_run = 0;
+            }
+        }
+    }
+    out.push_str("\n\"\"\"");
+    out
+}
+
+/// TOML basic strings use JSON-style escapes. The source is valid UTF-8, so
+/// only quotes, backslashes, and control characters need escaping.
+fn toml_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0c}' => out.push_str("\\f"),
+            c if c <= '\u{1f}' || c == '\u{7f}' => {
+                out.push_str(&format!("\\u{:04X}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Kiro reads rules as steering and agents as custom agents.
@@ -436,6 +612,65 @@ mod tests {
         assert!(parse_adapters_spec("none").unwrap().is_empty());
         assert_eq!(parse_adapters_spec("grok,claude").unwrap(), ["grok", "claude"]);
         assert_eq!(parse_adapters_spec("grok,kiro").unwrap(), ["grok", "kiro"]);
+    }
+
+    #[test]
+    fn codex_agent_toml_uses_frontmatter_and_body() {
+        let src = "---\nname: reviewer\ndescription: >\n  Reads a draft.\n  Does not rewrite.\n---\n\n<!--\nCopyright.\n-->\n\n# Reviewer\n\nReturn notes.\n";
+        let out = codex_agent_toml("fallback", src).unwrap();
+        assert!(out.contains("name = \"reviewer\"\n"));
+        assert!(out.contains("description = \"Reads a draft. Does not rewrite.\"\n"));
+        assert!(out.contains("developer_instructions = \"\"\"\n# Reviewer\n\nReturn notes.\n\"\"\"\n"));
+        assert!(!out.contains("Copyright"));
+        assert!(!out.contains("fallback"));
+    }
+
+    #[test]
+    fn codex_agent_toml_escapes_strings() {
+        let src = "---\nname: quote\ndescription: Say \"hi\".\n---\n\n# Quote\n\nUse \"\"\" and \\\\ well.\n";
+        let out = codex_agent_toml("quote", src).unwrap();
+        assert!(out.contains("description = \"Say \\\"hi\\\".\"\n"));
+        assert!(out.contains("\\\"\"\""));
+        assert!(out.contains("\\\\"));
+    }
+
+    #[test]
+    fn codex_agent_toml_rejects_missing_frontmatter() {
+        let err = codex_agent_toml("engineer", "# Engineer\n").unwrap_err();
+        assert!(err.to_string().contains("frontmatter"));
+    }
+
+    #[test]
+    fn codex_agent_paths_are_toml() {
+        assert_eq!(
+            managed_rel("agents", ".codex", "engineer").as_deref(),
+            Some(".codex/agents/engineer.toml")
+        );
+        assert!(prune_vendors("agents").contains(&".codex"));
+    }
+
+    #[test]
+    fn codex_project_copy_keeps_user_toml() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".agents/agents")).unwrap();
+        fs::write(
+            root.join(".agents/agents/engineer.md"),
+            "---\nname: engineer\ndescription: Builds.\n---\n\n# Engineer\n\nBuild.\n",
+        )
+        .unwrap();
+        fs::create_dir_all(root.join(".codex/agents")).unwrap();
+        fs::write(root.join(".codex/agents/mine.toml"), "mine\n").unwrap();
+
+        write_selected_adapters(root, &["codex".into()], false).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(root.join(".codex/agents/mine.toml")).unwrap(),
+            "mine\n"
+        );
+        let agent = fs::read_to_string(root.join(".codex/agents/engineer.toml")).unwrap();
+        assert!(agent.contains("name = \"engineer\""));
+        assert!(agent.contains("developer_instructions = \"\"\""));
     }
 
     #[test]

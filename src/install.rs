@@ -1136,7 +1136,7 @@ fn vendor_roots<'a>(kind: &str, adapters: &'a [String]) -> Vec<&'a str> {
     if adapters.iter().any(|name| name == "claude") {
         roots.push(".claude");
     }
-    if kind == "skills" && adapters.iter().any(|name| name == "codex") {
+    if adapters.iter().any(|name| name == "codex") && matches!(kind, "skills" | "agents") {
         roots.push(".codex");
     }
     if adapters.iter().any(|name| name == "kiro") && matches!(kind, "skills" | "agents" | "rules") {

@@ -36,6 +36,7 @@ prints a warning.
 | `.grok/skills/`, `.grok/agents/`, `.grok/rules/` | Grok (`$GROK_HOME`, default `~/.grok`). Rules apply to every project, so only the core rules are copied. |
 | `.claude/skills/`, `.claude/agents/`, `.claude/rules/` | Claude Code. Grok also scans `~/.claude/rules/` when Claude compatibility is on. |
 | `.codex/skills/` | Same skills mirror a project install writes. |
+| `.codex/agents/` | Native Codex custom agents converted from `.agents/agents/*.md` to TOML. Personal TOML files stay. |
 | `.kiro/skills/`, `.kiro/agents/` | Kiro (`$KIRO_HOME`, default `~/.kiro`). Agent files gain `resources` and leave `tools` unset. |
 | `.kiro/steering/symkit/` | Core rules. Other files in `~/.kiro/steering/` stay. |
 | `.symkit/state.yaml` | One record per harness: role, adapters, and the names that record manages. |

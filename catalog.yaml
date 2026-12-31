@@ -22,6 +22,7 @@ adapters:
     agents: .claude/agents
   codex:
     skills: .codex/skills
+    agents: .codex/agents
   kiro:
     # Project rules and the harness overlay. Home overlay is .kiro/steering/AGENTS-SYMKIT.md.
     rules: .kiro/steering/symkit

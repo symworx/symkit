@@ -112,7 +112,10 @@ tests/smoke.sh        installer behavior
    copies catalogued templates into `docs/` or `documents/` (detected;
    `--docs-root` if both exist) without overwrite unless `--force`.
 7. Selected adapters mirror `.agents/` into `.grok/`, `.claude/`,
-   `.codex/`, and/or `.kiro/` (default: grok). Kiro rules land in
+   `.codex/`, and/or `.kiro/` (default: grok). Codex writes skills to
+   `.codex/skills/` and converts each `.agents/agents/*.md` into a native
+   `.codex/agents/<name>.toml` (`name`, `description`,
+   `developer_instructions`). Kiro rules land in
    `.kiro/steering/symkit/`. Kiro does not replace the rest of `.kiro/`.
 8. Target `.gitignore` is updated additively (`.agents/`, vendor trees,
    the symkit-owned `.kiro/` slices, `.symkit/`).
