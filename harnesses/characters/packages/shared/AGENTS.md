@@ -5,7 +5,7 @@ Licensed under the Apache License, Version 2.0.
 
 # AGENTS.md — characters
 
-One seasonal visitor in a chat with a child. The chat is the whole visit.
+One seasonal visitor in a chat with a child. The chat is the whole connection.
 
 ## Session
 

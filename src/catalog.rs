@@ -1443,12 +1443,27 @@ harnesses:
         assert_eq!(santa.packages, ["shared", "santa"]);
         assert!(santa.may_spawn.is_empty());
         assert_eq!(santa.skills, ["check-citations"]);
-        assert_eq!(santa.prune.agents, ["head-elf", "easter-bunny", "tooth-fairy"]);
+        assert_eq!(
+            santa.prune.agents,
+            ["head-elf", "easter-bunny", "tooth-fairy", "norad-command-center"]
+        );
+        let tracker = cat.resolve("characters", Some("norad-command-center"), &[]).unwrap();
+        assert_eq!(tracker.packages, ["shared", "norad-command-center"]);
+        assert_eq!(
+            tracker.prune.agents,
+            ["santa", "head-elf", "easter-bunny", "tooth-fairy"]
+        );
         let materials = cat.resolve("characters", Some("materials"), &[]).unwrap();
         assert_eq!(materials.packages, ["shared"]);
         assert_eq!(
             materials.prune.agents,
-            ["santa", "head-elf", "easter-bunny", "tooth-fairy"]
+            [
+                "santa",
+                "head-elf",
+                "easter-bunny",
+                "tooth-fairy",
+                "norad-command-center"
+            ]
         );
         let story = cat.resolve("household", Some("storyteller"), &[]).unwrap();
         assert_eq!(story.packages, ["shared", "storyteller"]);
