@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - While the NORAD Santa Tracker is live, Santa does not take a visit. After it closes he stays unavailable through the end of the year. The head elf still opens.
 - Santa and Levi ask once if the child has an elf, and ask its name only if the answer is yes. Levi says he is the head elf in his first hello.
-- The tracker-window voice is a story lookout, not NORAD. It does not claim to be the command center.
+- The story lookout is not NORAD. It does not claim to be the command center.
 - Santa's chat is a live internet connection to the North Pole. If a child asks whether they will get a present, he says he makes no promises and they will have to wait and see.
 
 ### Added
